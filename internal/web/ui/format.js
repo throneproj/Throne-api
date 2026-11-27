@@ -34,7 +34,7 @@ export function latencyInfo(ms) {
   if (ms > 0) return { text: `${ms} ms`, cls: ms < 300 ? 'good' : ms < 800 ? 'warn' : 'bad', title: '' };
   if (ms === -1) return { text: 'failed', cls: 'bad', title: 'The latency test failed' };
   if (ms === -2) return { text: 'test failed', cls: 'bad', title: 'The tunnel came up but the test request failed' };
-  if (ms === -3) return { text: 'no network', cls: 'none', title: 'The network was down during the test, so it says nothing about this profile' };
+  if (ms === -3) return { text: 'unknown', cls: 'none', title: 'The network was down during the test, so it says nothing about this profile' };
   return { text: '—', cls: 'none', title: 'Not tested' };
 }
 
