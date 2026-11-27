@@ -422,7 +422,7 @@ its next start.
 | `name` | The name Throne shows |
 | `type` | Throne's profile type, such as `vless`, `shadowsocks`, `chain`, `autoselector` |
 | `address` | The address Throne shows. For an auto selector, the name of the group it tracks |
-| `latency_ms` | Last URL test: above 0 is the latency in ms, `0` not tested, `-1` failed, `-2` the VPN tunnel came up but the test request failed |
+| `latency_ms` | Last URL test: above 0 is the latency in ms, `0` not tested, `-1` failed, `-2` the VPN tunnel came up but the test request failed, `-3` the local network was down during the test, so the result is unknown |
 | `latency_at` | When `latency_ms` was measured |
 | `download_bps`, `upload_bps` | Last speed test in bits per second: `0` not tested, `-1` failed |
 | `country` | Country code (ISO 3166-1 alpha-2) from the last test that reported one, or `""` |
