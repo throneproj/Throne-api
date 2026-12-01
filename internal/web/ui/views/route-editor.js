@@ -75,13 +75,17 @@ function useOutbounds(schema) {
     const fixed = (schema && schema.outbounds) || NO_LIST;
     const names = new Map(fixed.map(o => [o.id, o.name]));
     const byGroup = new Map((groups || NO_LIST).map(g => [g.id, { id: g.id, label: g.name, items: [] }]));
+    const choices = new Set(fixed.map(o => o.id));
     for (const p of profiles || NO_LIST) {
       const g = byGroup.get(p.group);
       if (!g) continue;
-      g.items.push(p);
       names.set(p.id, `[${g.label}] ${p.name}`);
+      // Throne refuses auto selectors as rule outbounds; a rule saved with one still shows its name.
+      if (p.type === 'autoselector') continue;
+      g.items.push(p);
+      choices.add(p.id);
     }
-    return { fixed, names, groups: [...byGroup.values()].filter(g => g.items.length), ready: !!(profiles && groups) };
+    return { fixed, names, choices, groups: [...byGroup.values()].filter(g => g.items.length), ready: !!(profiles && groups) };
   }, [schema, profiles, groups]);
 }
 
@@ -92,8 +96,9 @@ function outboundName(outbounds, id) {
 }
 
 function OutboundSelect({ id, value, outbounds, onChange, fixedOnly = false }) {
+  const listed = fixedOnly ? outbounds.fixed.some(o => o.id === value) : outbounds.choices.has(value);
   return html`<select id=${id} class="input" value=${String(value)} onChange=${e => onChange(Number(e.currentTarget.value))}>
-    ${!outbounds.names.has(value) && html`<option value=${String(value)}>${outboundName(outbounds, value)}</option>`}
+    ${!listed && html`<option value=${String(value)}>${outboundName(outbounds, value)}</option>`}
     ${outbounds.fixed.map(o => html`<option key=${o.id} value=${String(o.id)}>${o.name}</option>`)}
     ${!fixedOnly && outbounds.groups.map(g => html`<optgroup key=${g.id} label=${g.label}>
       ${g.items.map(p => html`<option key=${p.id} value=${String(p.id)}>${p.name || `Profile ${p.id}`}</option>`)}

@@ -25,7 +25,7 @@ export function formatBits(n) {
 }
 
 export function speedText(bps) {
-  if (bps === -1) return 'failed';
+  if (bps === -1) return 'N/A';
   if (!bps || bps < 0) return '';
   return formatBits(bps);
 }

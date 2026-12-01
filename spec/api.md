@@ -424,7 +424,7 @@ its next start.
 | `address` | The address Throne shows. For an auto selector, the name of the group it tracks |
 | `latency_ms` | Last URL test: above 0 is the latency in ms, `0` not tested, `-1` failed, `-2` the VPN tunnel came up but the test request failed, `-3` the local network was down during the test, so the result is unknown |
 | `latency_at` | When `latency_ms` was measured |
-| `download_bps`, `upload_bps` | Last speed test in bits per second: `0` not tested, `-1` failed |
+| `download_bps`, `upload_bps` | Last speed test in bits per second: `0` not tested, `-1` failed or, for that direction alone, not measured |
 | `country` | Country code (ISO 3166-1 alpha-2) from the last test that reported one, or `""` |
 | `ip_out` | Exit IP address from the last IP test, or `""` |
 | `traffic_up`, `traffic_down` | Bytes sent and received through this profile, as Throne shows them |
@@ -503,7 +503,9 @@ Every field is present, whatever the kind.
 `default_outbound` and the rule attribute `outbound` name where traffic goes: `-1` proxy
 (the running profile), `-2` direct, `-3` block, `-5` warp-bypass, and, for a rule only, `0`
 or more the profile with that id. [`GET /v1/routes/schema`](#get-v1routesschema) lists the negative
-ones with their names.
+ones with their names. A rule cannot send traffic to an auto selector, an Extra Core profile,
+a sing-box full configuration, or an Xray full configuration whose group has a front or
+landing proxy: saving such a rule is `invalid_route`.
 
 ### Rule
 
@@ -841,8 +843,7 @@ Throne logs every import once: one line for an import without problems, else its
 It never shows a report window for the API.
 
 Errors: `bad_request` (no `as` or an unknown one, an empty `text` or `url`, a `url` that is
-not http or https), `not_found` (unknown group), `group_archived`, `subscription_group` (the
-group's next subscription update would remove the profiles), `nothing_imported` (the
+not http or https), `not_found` (unknown group), `group_archived`, `nothing_imported` (the
 message gives the summary and the first problems), `fetch_failed` (`url` could not be
 downloaded).
 
@@ -906,7 +907,8 @@ stopped.
 
 Returns `{"deleted": 3}`, the group's id. A running chain or routing profile that uses one
 of the group's profiles keeps running, and `restart_needed` turns true in the
-[Status](#status).
+[Status](#status). If Throne showed the group, it shows the group before it in tab order
+instead, or the one after when it was the first.
 
 Errors: `not_found`, `last_group` (it is the only group), `busy` (its subscription is
 updating, or a profile is starting or stopping), `editing` (the group or one of its
@@ -1751,7 +1753,7 @@ Errors: `busy` (a profile is starting or stopping, as while a restore stops it),
 | `editing` | 409 | What the request would change is open in an editor in Throne |
 | `last_group` | 409 | Throne keeps at least one group |
 | `last_route` | 409 | Throne keeps at least one routing profile |
-| `subscription_group` | 409 | Profiles imported into a subscription group are removed by its next update |
+| `subscription_group` | 409 | Only from an older Throne, which refused imports into a subscription group |
 | `not_subscription` | 409 | The group has no subscription |
 | `not_running` | 409 | No profile runs |
 | `warp_not_configured` | 409 | WARP's mode has no registered device |

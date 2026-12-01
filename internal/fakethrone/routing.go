@@ -515,7 +515,7 @@ func (s *Server) validOutbound(id int) bool {
 		return true
 	}
 	p := s.profiles[id]
-	return id >= 0 && p != nil && p.Type != "extracore"
+	return id >= 0 && p != nil && p.Type != "extracore" && p.Type != "autoselector"
 }
 
 // editRoute applies the fields of a POST or PUT to copies of a routing profile, checks the

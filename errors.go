@@ -24,7 +24,6 @@ const (
 	CodeEditing                = "editing"
 	CodeLastGroup              = "last_group"
 	CodeLastRoute              = "last_route"
-	CodeSubscriptionGroup      = "subscription_group"
 	CodeNotSubscription        = "not_subscription"
 	CodeNotRunning             = "not_running"
 	CodeWarpNotConfigured      = "warp_not_configured"
@@ -50,6 +49,9 @@ const (
 	CodeExiting                = "exiting"
 	CodeRestarting             = "restarting"
 )
+
+// Deprecated: only an older Throne sends it; imports into subscription groups are allowed now.
+const CodeSubscriptionGroup = "subscription_group"
 
 // ErrRejected means that Throne closed the connection before it sent a complete
 // response. Throne closes the connection without a word when a request fails

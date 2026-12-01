@@ -1421,9 +1421,10 @@ func (s *Server) deleteGroup(ctx context.Context, r *request) *response {
 	stop := s.state == "running" && slices.Contains(g.profiles, s.running)
 	return s.deleteWhenStopped(ctx, wait, stop, func() {
 		s.removeProfiles(slices.Clone(g.profiles))
+		at := slices.Index(s.groups, g)
 		s.groups = slices.DeleteFunc(s.groups, func(x *group) bool { return x == g })
 		if s.shown == id {
-			s.shown = s.groups[0].id
+			s.shown = s.groups[max(at-1, 0)].id
 		}
 		s.logf("[Throne] Deleted the group %s", g.name)
 		s.bump(throne.TopicGroups, throne.TopicProfiles)
@@ -1576,8 +1577,6 @@ func (s *Server) importProfiles(ctx context.Context, r *request) *response {
 		return notFound("No group %d", gid)
 	case g.archived:
 		return fail(409, "group_archived", "The group %s is archived", g.name)
-	case g.url != "":
-		return fail(409, "subscription_group", "The next update of the subscription of %s would remove the profiles", g.name)
 	}
 	o := newOp()
 	delay := 300 * time.Millisecond
