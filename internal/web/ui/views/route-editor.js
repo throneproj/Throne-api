@@ -67,7 +67,8 @@ function jsonObjectError(text) {
 }
 
 function useOutbounds(schema) {
-  const profilesRes = useResource(() => api.get('api/v1/profiles'), { topics: ['profiles'], throttle: 5000 });
+  // Reads only these four: an older Throne ignores `fields` and sends whole profiles.
+  const profilesRes = useResource(() => api.get('api/v1/profiles', { fields: 'id,group,name,type' }), { topics: ['profiles'], throttle: 5000 });
   const groupsRes = useResource(() => api.get('api/v1/groups'), { topics: ['groups'], throttle: 5000 });
   const profiles = profilesRes.data && profilesRes.data.profiles;
   const groups = groupsRes.data && groupsRes.data.groups;

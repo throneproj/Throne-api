@@ -730,6 +730,7 @@ Query parameters, all optional and combined:
 | `group` | Only this group's profiles, in Throne's order |
 | `name` | Only names matching this regular expression (see [Selecting profiles](#selecting-profiles)) |
 | `ids` | Only these profiles, comma-separated: `ids=12,15` |
+| `fields` | Only these fields of each profile, comma-separated, from `id`, `group`, `name` and `type`: `fields=id,name`. Other names are ignored; with none of these, profiles are complete. An older Throne ignores it too |
 
 Returns `{"profiles": [Profile...]}`. Without `group` or `ids` it returns every profile of
 every group, group by group in tab order. An unknown `group` is `not_found`.
