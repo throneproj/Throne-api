@@ -51,6 +51,7 @@ const MESSAGES = {
   exiting: 'Throne is shutting down.',
   restarting: 'Throne is restarting.',
   starting: 'Throne is still starting. Try again in a moment.',
+  service_unavailable: 'Service check definitions could not be loaded.',
 };
 
 export function describeError(err) {

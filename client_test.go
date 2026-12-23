@@ -797,7 +797,7 @@ func TestRunCompoundTest(t *testing.T) {
 	defer throne.SetPollInterval(10 * time.Millisecond)()
 	var mu sync.Mutex
 	polls := 0
-	on, off := true, false
+	on := true
 	rec := &recorder{answer: func(r *testserver.Request) *testserver.Response {
 		mu.Lock()
 		defer mu.Unlock()
@@ -813,7 +813,7 @@ func TestRunCompoundTest(t *testing.T) {
 	}}
 	c, _ := serve(t, rec.handle)
 	job, err := c.RunCompoundTest(t.Context(), throne.SelectProfiles(12, 15), throne.CompoundTestOptions{
-		URL: &on, Services: &off, Speed: &on, ServiceIDs: []string{"a"},
+		URL: &on, Services: &on, Speed: &on, ServiceIDs: []string{"a"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -822,7 +822,7 @@ func TestRunCompoundTest(t *testing.T) {
 		t.Fatalf("job = %+v", job)
 	}
 	reqs := rec.requests()
-	jsonEqual(t, "POST body", reqs[0].Body, `{"kind":"compound","profiles":[12,15],"url":true,"services":false,"speed":true,"service_ids":["a"],"wait":true}`)
+	jsonEqual(t, "POST body", reqs[0].Body, `{"kind":"compound","profiles":[12,15],"url":true,"services":true,"speed":true,"service_ids":["a"],"wait":true}`)
 	for _, r := range reqs[1:] {
 		if r.Method != "GET" || r.Path != "/v1/tests/8" {
 			t.Fatalf("poll %s %s", r.Method, r.Path)

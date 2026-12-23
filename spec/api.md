@@ -1183,7 +1183,7 @@ Throne runs one test at a time, whether the API or its window started it.
 | `url` | `compound` only: run the URL latency step |
 | `services` | `compound` only: run the service check step |
 | `speed` | `compound` only: run the speed test step |
-| `service_ids` | `compound` only: service check IDs the services step runs, in order |
+| `service_ids` | `compound` only: service check IDs the services step runs |
 
 Returns the [Job](#job): 202 while it runs, 200 once it is finished.
 
@@ -1191,15 +1191,20 @@ The step fields go with `compound` alone and are refused on the other kinds. Whe
 `url`, `services` or `speed` is given, the missing ones default to `false` and at least
 one must be `true`; when none of the three is given, Throne uses the saved
 `compound_test_url`, `compound_test_services` and `compound_test_speed` settings, falling
-back to `url: true` and `speed: true` when all three are off. `service_ids` is refused
-when `services` is false or when the list is empty, holds empty strings or unknown ids.
-A compound test with `services` and no `url` checks at most 100 profiles.
-`remove_unavailable` is always `false` through the API. When the service check
-definitions cannot be loaded, the response is 503 `service_unavailable`.
+back to `url: true` and `speed: true` when all three are off. The steps run `url` ->
+`services` -> `speed`, and at most 100 of the fastest profiles that passed the URL step
+enter `services`. The service checks run in Throne's definition order rather than the
+caller's order. `service_ids` is refused when `services` is false or when the list is
+empty, holds empty strings or unknown ids; omitting `service_ids` when `services` is
+`true` falls back to the saved `compound_test_service_ids` setting. A compound test with
+`services` and no `url` checks at most 100 profiles. Throne ignores the saved
+`compound_test_remove_unavailable` setting, so `remove_unavailable` is always `false`
+through the API. When the service check definitions cannot be loaded, the response is
+503 `service_unavailable`.
 
-Errors: `bad_request`, `not_found` (unknown group), `no_profiles` (the selection is empty),
-`busy` (a test is already running), `service_unavailable` (the service check definitions
-could not be loaded).
+Errors: `bad_request`, `not_found` (unknown group), `no_profiles` (the selection is
+empty; `autoselector` profiles are skipped before this check), `busy` (a test is already
+running), `service_unavailable` (the service check definitions could not be loaded).
 
 ### `GET /v1/tests`
 

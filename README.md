@@ -149,12 +149,12 @@ Flags work before or after the command.
 | `status` | State, running profile, modes, routing profile, version, and a Tun conflict when there is one |
 | `groups` | Groups and their IDs |
 | `profiles [--group N] [--name REGEX] [--ids 1,2]` | Profiles with their last test results |
-| `connect <id> \| last \| best [--group N] [--name REGEX] [--max-age 1h]` | Start a profile. `best` starts the one with the lowest latency, first testing those without a result younger than `--max-age`. Also takes `--restart` and `--no-wait` |
+| `connect <id> \| last \| best [--group N] [--name REGEX] [--max-age 1h] [--exclude-failed-speed]` | Start a profile. `best` starts the one with the lowest latency, first testing those without a result younger than `--max-age`; `--exclude-failed-speed` drops candidates whose stored speed test failed. Also takes `--restart` and `--no-wait` |
 | `disconnect [--no-wait]` | Stop the running profile |
 | `toggle [--no-wait]` | `connect last` when idle, else `disconnect` |
 | `tun on \| off \| toggle`, `proxy on \| off \| toggle` | Tun mode, system proxy |
 | `routes`, `route <id>` | List the routing profiles, activate one |
-| `test latency \| ip \| speed (--group N [--name REGEX] \| <id>...) [--no-wait]` | Run a test and show the results |
+| `test latency \| ip \| speed \| compound (--group N [--name REGEX] \| <id>...) [--no-wait]` | Run a test and show the results |
 | `jobs`, `job <id>`, `cancel <id>` | Recent tests, one test, stop a test |
 | `clear (--group N [--name REGEX] \| <id>...)` | Clear test results |
 | `live` | Current traffic rates |
@@ -386,7 +386,8 @@ func main() {
 
 Every request in [api.md](spec/api.md) has a method: `Status`, `Groups`, `Profiles`,
 `Profile`, `Connect`, `ConnectLast`, `ConnectLowestLatency`, `Disconnect`, `SetModes`,
-`Routes`, `SetRoute`, `RouteSchema`, `RouteDetail`, `Warp`, `StartTest`, `RunTest`, `Jobs`,
+`Routes`, `SetRoute`, `RouteSchema`, `RouteDetail`, `Warp`, `StartTest`,
+`StartCompoundTest`, `RunTest`, `RunCompoundTest`, `Jobs`,
 `Job`, `CancelJob`, `ClearResults`, `LiveStats`, `Traffic` and `Events`. The management
 requests have `Logs`, `Connections`, `CloseConnections`, `CloseAllConnections`, `Import`,
 `AddGroup`, `UpdateGroup`, `UpdateGroups`, `DeleteGroup`, `DeleteProfiles`, `ProfileConfig`,

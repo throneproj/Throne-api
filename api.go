@@ -277,9 +277,14 @@ func (a api) RunCompoundTest(ctx context.Context, sel Selection, opts CompoundTe
 	return a.runTest(ctx, body)
 }
 
-// CompoundTestOptions picks the steps of a compound test. A nil URL, Services or Speed
-// leaves that step to the settings saved in Throne; one that is set decides it, false
-// included. ServiceIDs names the service checks the services step runs, in order.
+// CompoundTestOptions picks the steps of a compound test. When URL, Services and
+// Speed are all nil, the steps fall to the settings saved in Throne:
+// compound_test_url, compound_test_services and compound_test_speed, falling back to
+// url and speed when all three saved settings are off. When any of the three is set,
+// the omitted ones default to false and at least one must be true. ServiceIDs names
+// the service checks the services step runs; Throne runs them in its own definition
+// order, and when ServiceIDs is empty and services runs, the saved
+// compound_test_service_ids setting decides.
 type CompoundTestOptions struct {
 	URL        *bool
 	Services   *bool
@@ -288,7 +293,8 @@ type CompoundTestOptions struct {
 }
 
 // compoundTestBody builds the body of a compound test: the selection with the steps
-// that opts names; the ones it leaves nil are Throne's to decide.
+// that opts names; the ones it leaves nil are Throne's to decide, from its saved
+// settings when all three steps are nil.
 func compoundTestBody(sel Selection, opts CompoundTestOptions) map[string]any {
 	body := sel.fields(map[string]any{"kind": TestCompound})
 	if opts.URL != nil {
