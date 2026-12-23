@@ -73,6 +73,8 @@ export const SETTINGS_GROUPS = [
     title: 'Kill switch',
     keys: [
       { key: 'kill_switch', label: 'Kill switch', type: 'bool' },
+      { key: 'kill_switch_allow_cidrs', label: 'Allowed CIDRs', type: 'list', help: 'Comma-separated IP addresses or CIDRs exempted above the LAN DNS block. /0 prefixes are rejected.' },
+      { key: 'kill_switch_allow_interfaces', label: 'Allowed interfaces', type: 'list', help: 'Comma-separated network interface names (or adapter aliases on Windows) exempted above the LAN DNS block.' },
     ],
   },
 ];
@@ -103,6 +105,12 @@ export function parseValue(def, raw) {
       return { value: n, error: `Enter ${def.min} to ${def.max}${def.zeroOff ? ', or 0 to turn it off' : ''}.` };
     }
     return { value: n, error: '' };
+  }
+  if (def.type === 'list') {
+    const items = (Array.isArray(raw) ? raw : String(raw ?? '').split(','))
+      .map(v => String(v ?? '').trim())
+      .filter(v => v !== '');
+    return { value: items, error: '' };
   }
   const s = String(raw ?? '');
   const t = s.trim();

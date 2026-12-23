@@ -12,6 +12,7 @@ import (
 	"math"
 	"net"
 	"net/url"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -916,35 +917,37 @@ type settingSpec struct {
 }
 
 var settingSpecs = map[string]settingSpec{
-	"remember_enable":             {kind: "bool"},
-	"log_level":                   {kind: "string", restart: "profile", check: oneOf("trace", "debug", "info", "warn", "error", "fatal", "panic")},
-	"xray_log_level":              {kind: "string", restart: "profile", check: oneOf("debug", "info", "warning", "error", "none")},
-	"inbound_enabled":             {kind: "bool", restart: "profile"},
-	"inbound_address":             {kind: "string", restart: "profile", check: ipAddress},
-	"inbound_port":                {kind: "number", restart: "profile", lo: 1, hi: 65535},
-	"test_url":                    {kind: "string", check: httpURL},
-	"test_concurrency":            {kind: "number", lo: 1, hi: 499},
-	"test_timeout_ms":             {kind: "number", lo: 0, hi: 60000},
-	"sub_auto_update":             {kind: "number", lo: 30, hi: 525600, zero: true},
-	"sub_respect_server_interval": {kind: "bool"},
-	"route_auto_update":           {kind: "number", lo: 30, hi: 525600, zero: true},
-	"kill_switch":                 {kind: "bool"},
-	"tun_strict_route":            {kind: "bool", restart: "tun"},
-	"tun_auto_redirect":           {kind: "bool", restart: "tun"},
-	"tun_mtu":                     {kind: "number", restart: "tun", lo: 1000, hi: 10000},
-	"tun_ipv6":                    {kind: "bool", restart: "tun"},
-	"tun_ipv4_cidr":               {kind: "string", restart: "tun", check: cidr(false)},
-	"tun_ipv6_cidr":               {kind: "string", restart: "tun", check: cidr(true)},
-	"dns_in_port":                 {kind: "number", restart: "profile", lo: 1, hi: 65535},
-	"dns_in_lan":                  {kind: "bool", restart: "profile"},
-	"clash_api_port":              {kind: "number", restart: "profile", lo: 1, hi: 65535, zero: true},
-	"clash_listen_addr":           {kind: "string", restart: "profile", check: clashListen},
-	"singbox_api_port":            {kind: "number", restart: "profile", lo: 1, hi: 65535, zero: true},
-	"remote_dns":                  {kind: "string", restart: "profile", check: notEmpty},
-	"direct_dns":                  {kind: "string", restart: "profile", check: notEmpty},
-	"ntp_enabled":                 {kind: "bool", restart: "profile"},
-	"ntp_server":                  {kind: "string", restart: "profile", check: func(string) string { return "" }},
-	"ntp_interval":                {kind: "string", restart: "profile", check: duration},
+	"remember_enable":              {kind: "bool"},
+	"log_level":                    {kind: "string", restart: "profile", check: oneOf("trace", "debug", "info", "warn", "error", "fatal", "panic")},
+	"xray_log_level":               {kind: "string", restart: "profile", check: oneOf("debug", "info", "warning", "error", "none")},
+	"inbound_enabled":              {kind: "bool", restart: "profile"},
+	"inbound_address":              {kind: "string", restart: "profile", check: ipAddress},
+	"inbound_port":                 {kind: "number", restart: "profile", lo: 1, hi: 65535},
+	"test_url":                     {kind: "string", check: httpURL},
+	"test_concurrency":             {kind: "number", lo: 1, hi: 499},
+	"test_timeout_ms":              {kind: "number", lo: 0, hi: 60000},
+	"sub_auto_update":              {kind: "number", lo: 30, hi: 525600, zero: true},
+	"sub_respect_server_interval":  {kind: "bool"},
+	"route_auto_update":            {kind: "number", lo: 30, hi: 525600, zero: true},
+	"kill_switch":                  {kind: "bool"},
+	"kill_switch_allow_cidrs":      {kind: "list"},
+	"kill_switch_allow_interfaces": {kind: "list"},
+	"tun_strict_route":             {kind: "bool", restart: "tun"},
+	"tun_auto_redirect":            {kind: "bool", restart: "tun"},
+	"tun_mtu":                      {kind: "number", restart: "tun", lo: 1000, hi: 10000},
+	"tun_ipv6":                     {kind: "bool", restart: "tun"},
+	"tun_ipv4_cidr":                {kind: "string", restart: "tun", check: cidr(false)},
+	"tun_ipv6_cidr":                {kind: "string", restart: "tun", check: cidr(true)},
+	"dns_in_port":                  {kind: "number", restart: "profile", lo: 1, hi: 65535},
+	"dns_in_lan":                   {kind: "bool", restart: "profile"},
+	"clash_api_port":               {kind: "number", restart: "profile", lo: 1, hi: 65535, zero: true},
+	"clash_listen_addr":            {kind: "string", restart: "profile", check: clashListen},
+	"singbox_api_port":             {kind: "number", restart: "profile", lo: 1, hi: 65535, zero: true},
+	"remote_dns":                   {kind: "string", restart: "profile", check: notEmpty},
+	"direct_dns":                   {kind: "string", restart: "profile", check: notEmpty},
+	"ntp_enabled":                  {kind: "bool", restart: "profile"},
+	"ntp_server":                   {kind: "string", restart: "profile", check: func(string) string { return "" }},
+	"ntp_interval":                 {kind: "string", restart: "profile", check: duration},
 }
 
 func oneOf(values ...string) func(string) string {
@@ -1020,6 +1023,35 @@ func settingValue(spec settingSpec, v any) (any, string) {
 			return nil, fmt.Sprintf("want %d to %d", spec.lo, spec.hi)
 		}
 		return n, ""
+	case "list":
+		var items []any
+		switch list := v.(type) {
+		case []any:
+			items = list
+		case []string:
+			for _, item := range list {
+				items = append(items, item)
+			}
+		default:
+			return nil, "want an array of strings"
+		}
+		out := []string{}
+		seen := map[string]bool{}
+		for _, item := range items {
+			s, ok := item.(string)
+			if !ok {
+				return nil, "want an array of strings"
+			}
+			s = strings.TrimSpace(s)
+			if s == "" {
+				return nil, "empty item"
+			}
+			if !seen[s] {
+				seen[s] = true
+				out = append(out, s)
+			}
+		}
+		return out, ""
 	}
 	str, ok := v.(string)
 	if !ok {
@@ -1053,7 +1085,7 @@ func (s *Server) putSettings(_ context.Context, r *request) *response {
 			continue
 		}
 		nv, problem := settingValue(spec, v)
-		if nv == s.settings[k] {
+		if reflect.DeepEqual(nv, s.settings[k]) {
 			continue
 		}
 		if problem != "" {

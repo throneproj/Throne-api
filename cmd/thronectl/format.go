@@ -330,7 +330,7 @@ func settingText(v any) string {
 	if err != nil {
 		return "?"
 	}
-	return string(b)
+	return clean(string(b))
 }
 
 func writeBackup(w io.Writer, file string, b *throne.BackupInfo) {

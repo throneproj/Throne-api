@@ -16,6 +16,9 @@ const KS_STATES = { off: 'off', arming: 'arming', armed: 'armed', failed: 'faile
 
 function sameValue(a, b) {
   if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((v, i) => v === b[i]);
+  }
   return (a === '' || a === null || a === undefined) && (b === '' || b === null || b === undefined);
 }
 
@@ -56,6 +59,11 @@ function SettingField({ def, value, error, disabled, changed, onChange }) {
     </div>`;
   } else if (def.type === 'json') {
     control = html`<textarea id=${id} class="input mono" rows="3" readOnly=${true} value=${JSON.stringify(value, null, 2)}></textarea>`;
+  } else if (def.type === 'list') {
+    control = html`<input id=${id} class="input" type="text" spellcheck=${false} autocomplete="off"
+      value=${Array.isArray(value) ? value.join(', ') : String(value ?? '')}
+      disabled=${disabled} aria-describedby=${describedBy} aria-invalid=${error ? 'true' : undefined}
+      onInput=${e => onChange(e.currentTarget.value)} />`;
   } else {
     control = html`<input id=${id} class="input" type="text" spellcheck=${false} autocomplete="off" value=${String(value ?? '')}
       disabled=${disabled} aria-describedby=${describedBy} aria-invalid=${error ? 'true' : undefined}

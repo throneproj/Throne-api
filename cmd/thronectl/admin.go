@@ -402,7 +402,8 @@ func setSettings(c *cli, args []string) error {
 }
 
 // settingValue turns the text of a setting into what Throne gets: true and false are
-// bools, a JSON number is a number, anything else is the text itself.
+// bools, a JSON array is an array, a JSON number is a number, anything else is the
+// text itself.
 func settingValue(s string) any {
 	switch {
 	case s == "true", s == "false":
