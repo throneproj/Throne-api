@@ -1321,6 +1321,8 @@ Errors: `bad_request`, `busy` (a profile is starting or stopping, or a test is r
 | `sub_respect_server_interval` | bool | Use the update interval a subscription asks for | |
 | `route_auto_update` | number | Minutes between automatic updates of remote routing profiles: 30 to 525600, `0` off | |
 | `kill_switch` | bool | The [kill switch](#kill-switch) | |
+| `kill_switch_allow_cidrs` | list | IP addresses and CIDRs exempted from the [kill switch](#kill-switch) above the LAN DNS block; `/0` prefixes are rejected | |
+| `kill_switch_allow_interfaces` | list | Network interface names (or adapter aliases on Windows) exempted from the [kill switch](#kill-switch) above the LAN DNS block | |
 | `tun_strict_route` | bool | Tun strict routing | tun |
 | `tun_auto_redirect` | bool | Tun auto redirect. Linux only | tun |
 | `tun_mtu` | number | Tun MTU: 1000 to 10000 | tun |
@@ -1357,6 +1359,12 @@ setting it depends on, open connections stay.
 This exception goes by the port alone: another program that listens on the same port at
 another address of the device gets its replies through too. Programs on other ports get no
 exception: an SSH session from outside the local network ends when the kill switch arms.
+
+`kill_switch_allow_cidrs` and `kill_switch_allow_interfaces` are evaluated ahead of the LAN
+DNS port 53 and 853 block, so overlays such as Tailscale (`100.64.0.0/10` with MagicDNS),
+corporate VPNs, and explicit management hosts keep working without weakening LAN DNS blocking
+for ordinary `allow_lan` traffic; `/0` prefixes are rejected fail-closed. A change applies at
+once, by reloading the kill switch guard, without restarting the running profile or Tun.
 
 When the kill switch is on but cannot work, `kill_switch` is `failed` in the
 [Status](#status) and `degraded` is `kill_switch_failed`. Throne then refuses to start

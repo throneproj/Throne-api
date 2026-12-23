@@ -407,6 +407,8 @@ func settingValue(s string) any {
 	switch {
 	case s == "true", s == "false":
 		return s == "true"
+	case len(s) >= 2 && s[0] == '[' && s[len(s)-1] == ']' && json.Valid([]byte(s)):
+		return json.RawMessage(s)
 	case s != "" && strings.ContainsRune("-0123456789", rune(s[0])) && strings.TrimSpace(s) == s && json.Valid([]byte(s)):
 		return json.Number(s)
 	}

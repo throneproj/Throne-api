@@ -85,7 +85,7 @@ func init() {
 		{"group", "add <name> | rm <id> [--no-wait]", "Add a group, or delete one with its profiles.", cmdGroup},
 		{"profile", "rm (<id>... | --group N [--name REGEX]) [--no-wait]", "Delete profiles.", cmdProfile},
 		{"settings", "[get] [KEY...] | set KEY=VALUE...",
-			"Show or change settings. A VALUE of true, false or a number is sent as one, anything else as text.", cmdSettings},
+			"Show or change settings. A VALUE of true, false, a number or a JSON array is sent as one, anything else as text.", cmdSettings},
 		{"backup", "create [-o FILE] [--parts LIST] | restore FILE [--parts LIST] [--yes]",
 			"Back up Throne's data to a file, or restore it from one. Archives hold credentials in plain text. " +
 				"LIST is comma-separated parts: profiles, routes, settings, otp, ip_lists and icons. restore " +

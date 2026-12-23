@@ -684,6 +684,19 @@ func TestSettings(t *testing.T) {
 	if code, _, stderr := runCLI(t, env, "settings", "nope"); code != 2 || !strings.Contains(stderr, `no setting "nope"`) {
 		t.Errorf("unknown setting: exit %d, %q", code, stderr)
 	}
+	{
+		code, _, stderr := runCLI(t, env, "settings", "set", `kill_switch_allow_cidrs=["100.64.0.0/10"]`, "kill_switch_allow_interfaces=[]")
+		if code != 0 {
+			t.Errorf("settings set arrays: exit %d, %q", code, stderr)
+		}
+		fields, _ := f.last(t).Fields()["settings"].(map[string]any)
+		if cidrs, ok := fields["kill_switch_allow_cidrs"].([]any); !ok || len(cidrs) != 1 || cidrs[0] != "100.64.0.0/10" {
+			t.Errorf("settings set arrays: cidrs %#v", fields["kill_switch_allow_cidrs"])
+		}
+		if ifaces, ok := fields["kill_switch_allow_interfaces"].([]any); !ok || len(ifaces) != 0 {
+			t.Errorf("settings set arrays: interfaces %#v", fields["kill_switch_allow_interfaces"])
+		}
+	}
 
 	code, stdout, stderr := runCLI(t, env, "settings", "set", "log_level=debug", "tun_mtu=1400", "kill_switch=true",
 		"ntp_interval=30m", "remote_dns=1.1.1.1", "inbound_port=-5", "ntp_server=", "test_url=https://x.example/?a=b")

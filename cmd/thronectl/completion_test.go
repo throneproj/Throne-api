@@ -826,7 +826,8 @@ for c in ${COMPREPLY[@]+"${COMPREPLY[@]}"}; do printf '%s\n' "$c"; done`
 		{line: "thronectl conn", words: []string{"thronectl", "conn"}, descs: true, want: []string{"connect"}},
 
 		{line: "thronectl conn", words: []string{"thronectl", "conn"}, old: true, want: []string{"connect "}},
-		{line: "thronectl settings set ki", words: []string{"thronectl", "settings", "set", "ki"}, old: true, want: []string{"kill_switch="}},
+		{line: "thronectl settings set ki", words: []string{"thronectl", "settings", "set", "ki"}, old: true,
+			want: []string{"kill_switch=", "kill_switch_allow_cidrs=", "kill_switch_allow_interfaces="}},
 		{line: "thronectl traffic --by=a", words: []string{"thronectl", "traffic", "--by=a"}, old: true, want: []string{"app "}},
 		{line: "thronectl import k", words: []string{"thronectl", "import", "k"}, old: true, want: []string{`k\ ey.txt `}},
 		{line: "thronectl import su", words: []string{"thronectl", "import", "su"}, old: true, want: []string{`sub\ dir/`}},
