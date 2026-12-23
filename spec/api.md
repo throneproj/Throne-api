@@ -617,7 +617,7 @@ Describes the rules, so that a client need not know their attributes:
 
 | Field | |
 |---|---|
-| `kind` | `latency`, `ip` or `speed` |
+| `kind` | `latency`, `ip`, `speed` or `compound` |
 | `state` | `running`, `done` or `cancelled` |
 | `profile_ids` | The profiles being tested, in test order |
 | `results` | The tested profiles as they are after the test. Only present once `state` is not `running` |
@@ -942,6 +942,7 @@ fields:
 {"profile": 12}
 {"select": "last"}
 {"select": "lowest_latency", "group": 3, "name": "DE|NL", "max_age": 3600}
+{"select": "lowest_latency", "group": 3, "exclude_failed_speed": true}
 ```
 
 | Field | |
@@ -950,6 +951,7 @@ fields:
 | `select: "last"` | Start the profile Throne would resume: the running one, else the one that ran last, else the remembered one |
 | `select: "lowest_latency"` | Start the profile with the lowest latency, as described below |
 | `restart` | `true` restarts the profile even if it is already running. Default `false`: an already running profile is left alone and the response is 200 at once |
+| `exclude_failed_speed` | `lowest_latency` only. Default `false`. Drop candidates whose stored speed test failed (`download_bps < 0` or `upload_bps < 0`); candidates never tested (`0`) stay in |
 
 `lowest_latency` takes the profiles of `group` (default: the group Throne currently shows)
 whose name matches `name`, leaving out auto selectors. An earlier result counts only if it
@@ -960,10 +962,18 @@ tie the earlier profile in the group wins. The test is part of the wait: if `tim
 passes during the test, the response is 202 and Throne still finishes the test and starts
 the winner.
 
+With `exclude_failed_speed` a candidate whose stored speed test failed drops out before
+the latency test and is checked again after it, so a profile whose speed test finished
+while the request waited can lose its spot. The response is 400 `no_profiles` only when
+the `group` and `name` selection matched no profile at all; when the selection matched
+but `exclude_failed_speed` dropped every candidate, the response is 409
+`no_working_profile`.
+
 Returns the [Status](#status) once the profile runs.
 
 Errors: `bad_request` (both `profile` and `select`, neither, or an unknown `select`),
-`not_found`, `no_profiles`, `no_working_profile`, `busy`, `superseded`, `group_archived`,
+`not_found`, `no_profiles`, `no_working_profile` (no candidate passed the latency test or
+the `exclude_failed_speed` filter), `busy`, `superseded`, `group_archived`,
 `kill_switch_inactive`, `kill_switch_blocked`, `build_failed`, `geo_assets_missing`,
 `strict_route_unavailable`, `tun_failed`, `start_failed`, `core_unavailable`, `exiting`.
 
@@ -1166,15 +1176,30 @@ Throne runs one test at a time, whether the API or its window started it.
 
 | Field | |
 |---|---|
-| `kind` | `latency` (Throne's URL test), `ip` (exit IP test) or `speed` (speed test, in the mode set in Throne) |
+| `kind` | `latency` (Throne's URL test), `ip` (exit IP test), `speed` (speed test, in the mode set in Throne) or `compound` |
 | selection | See [Selecting profiles](#selecting-profiles) |
 | `wait` | Default `false`. With `true`, respond when the test finishes |
 | `timeout` | Seconds to wait when `wait` is true: 1 to 300, default 300 |
+| `url` | `compound` only: run the URL latency step |
+| `services` | `compound` only: run the service check step |
+| `speed` | `compound` only: run the speed test step |
+| `service_ids` | `compound` only: service check IDs the services step runs, in order |
 
 Returns the [Job](#job): 202 while it runs, 200 once it is finished.
 
+The step fields go with `compound` alone and are refused on the other kinds. When any of
+`url`, `services` or `speed` is given, the missing ones default to `false` and at least
+one must be `true`; when none of the three is given, Throne uses the saved
+`compound_test_url`, `compound_test_services` and `compound_test_speed` settings, falling
+back to `url: true` and `speed: true` when all three are off. `service_ids` is refused
+when `services` is false or when the list is empty, holds empty strings or unknown ids.
+A compound test with `services` and no `url` checks at most 100 profiles.
+`remove_unavailable` is always `false` through the API. When the service check
+definitions cannot be loaded, the response is 503 `service_unavailable`.
+
 Errors: `bad_request`, `not_found` (unknown group), `no_profiles` (the selection is empty),
-`busy` (a test is already running).
+`busy` (a test is already running), `service_unavailable` (the service check definitions
+could not be loaded).
 
 ### `GET /v1/tests`
 
@@ -1780,3 +1805,4 @@ Errors: `busy` (a profile is starting or stopping, as while a restore stops it),
 | `exiting` | 503 | Throne is shutting down |
 | `restarting` | 503 | Throne restarts after a restore, made through the API or in its window |
 | `starting` | 503 | Headless Throne has not finished starting; try again a moment later |
+| `service_unavailable` | 503 | Service check definitions could not be loaded |

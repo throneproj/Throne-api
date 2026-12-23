@@ -158,8 +158,12 @@ func (a api) ConnectLowestLatency(ctx context.Context, sel Selection, opts ...Op
 		return nil, errors.New("throne: ConnectLowestLatency selects by group and name, not by IDs")
 	}
 	body := sel.fields(map[string]any{"select": "lowest_latency"})
-	if o := collect(opts); o.maxAge != nil {
+	o := collect(opts)
+	if o.maxAge != nil {
 		body["max_age"] = *o.maxAge
+	}
+	if o.excludeFailedSpeed {
+		body["exclude_failed_speed"] = true
 	}
 	return a.connect(ctx, body, opts)
 }
@@ -256,6 +260,52 @@ func (a api) StartTest(ctx context.Context, kind TestKind, sel Selection) (*Job,
 	return fetch[Job](ctx, a, &call{method: "POST", path: "/v1/tests", body: sel.fields(map[string]any{"kind": kind})})
 }
 
+// StartCompoundTest starts a compound test of the selected profiles (POST /v1/tests)
+// and returns its Job at once, usually in state JobRunning.
+func (a api) StartCompoundTest(ctx context.Context, sel Selection, opts CompoundTestOptions) (*Job, error) {
+	return fetch[Job](ctx, a, &call{method: "POST", path: "/v1/tests", body: compoundTestBody(sel, opts)})
+}
+
+// RunCompoundTest runs a compound test of the selected profiles to its end and returns
+// the Job with its results. It waits like RunTest.
+func (a api) RunCompoundTest(ctx context.Context, sel Selection, opts CompoundTestOptions) (*Job, error) {
+	body := compoundTestBody(sel, opts)
+	body["wait"] = true
+	if t, ok := timeoutFor(ctx); ok {
+		body["timeout"] = t
+	}
+	return a.runTest(ctx, body)
+}
+
+// CompoundTestOptions picks the steps of a compound test. A nil URL, Services or Speed
+// leaves that step to the settings saved in Throne; one that is set decides it, false
+// included. ServiceIDs names the service checks the services step runs, in order.
+type CompoundTestOptions struct {
+	URL        *bool
+	Services   *bool
+	Speed      *bool
+	ServiceIDs []string
+}
+
+// compoundTestBody builds the body of a compound test: the selection with the steps
+// that opts names; the ones it leaves nil are Throne's to decide.
+func compoundTestBody(sel Selection, opts CompoundTestOptions) map[string]any {
+	body := sel.fields(map[string]any{"kind": TestCompound})
+	if opts.URL != nil {
+		body["url"] = *opts.URL
+	}
+	if opts.Services != nil {
+		body["services"] = *opts.Services
+	}
+	if opts.Speed != nil {
+		body["speed"] = *opts.Speed
+	}
+	if len(opts.ServiceIDs) > 0 {
+		body["service_ids"] = opts.ServiceIDs
+	}
+	return body
+}
+
 // RunTest runs a test of the selected profiles to its end and returns the Job with its
 // results. Throne holds the request while the test runs, and RunTest polls the Job if
 // it still runs after that. If ctx ends or polling fails first, RunTest returns the last
@@ -265,6 +315,12 @@ func (a api) RunTest(ctx context.Context, kind TestKind, sel Selection) (*Job, e
 	if t, ok := timeoutFor(ctx); ok {
 		body["timeout"] = t
 	}
+	return a.runTest(ctx, body)
+}
+
+// runTest posts body to /v1/tests and waits for the test, polling the Job while it
+// runs, as RunTest and RunCompoundTest do.
+func (a api) runTest(ctx context.Context, body map[string]any) (*Job, error) {
 	job, err := fetch[Job](ctx, a, &call{method: "POST", path: "/v1/tests", body: body, wait: maxWait})
 	for err == nil && job.State == JobRunning {
 		if err := pause(ctx); err != nil {
@@ -398,10 +454,11 @@ type TrafficQuery struct {
 type Option func(*options)
 
 type options struct {
-	noWait      bool
-	restart     bool
-	maxAge      *int
-	onlyMissing bool
+	noWait             bool
+	restart            bool
+	maxAge             *int
+	excludeFailedSpeed bool
+	onlyMissing        bool
 }
 
 func collect(opts []Option) options {
@@ -431,6 +488,13 @@ func Restart() Option {
 func MaxAge(d time.Duration) Option {
 	s := max(int(d/time.Second), 0)
 	return func(o *options) { o.maxAge = &s }
+}
+
+// ExcludeFailedSpeed makes ConnectLowestLatency drop the candidates whose stored speed
+// test failed, before it picks one and again after the latency test; the profiles never
+// tested stay in.
+func ExcludeFailedSpeed() Option {
+	return func(o *options) { o.excludeFailedSpeed = true }
 }
 
 // OnlyMissing makes UpdateGeoAssets skip the files that are present.

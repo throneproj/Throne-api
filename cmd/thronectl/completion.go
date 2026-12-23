@@ -417,21 +417,22 @@ func commandNames(withHelp bool) values {
 // flagValues completes the values of flags, by name; nil marks text to type. Every flag
 // that takes a value is here, which TestCompletionCoversFlags checks.
 var flagValues = map[string]values{
-	"addr":     nil,
-	"key-file": fileNames,
-	"timeout":  nil,
-	"group":    groupIDs,
-	"name":     nil,
-	"ids":      commaList(profileIDs),
-	"max-age":  nil,
-	"by":       words(throne.TrafficByProfile, throne.TrafficByApp),
-	"since":    nil,
-	"url":      nil,
-	"o":        fileNames,
-	"parts":    commaList(backupPartNames),
-	"body":     nil,
-	"n":        nil,
-	"route":    routeIDs,
+	"addr":        nil,
+	"key-file":    fileNames,
+	"timeout":     nil,
+	"group":       groupIDs,
+	"name":        nil,
+	"ids":         commaList(profileIDs),
+	"max-age":     nil,
+	"by":          words(throne.TrafficByProfile, throne.TrafficByApp),
+	"since":       nil,
+	"url":         nil,
+	"service-ids": nil,
+	"o":           fileNames,
+	"parts":       commaList(backupPartNames),
+	"body":        nil,
+	"n":           nil,
+	"route":       routeIDs,
 
 	"listen":        nil,
 	"state-dir":     dirNames,
@@ -460,7 +461,7 @@ var argValues = map[string]func(args []string) values{
 	"route":      first(routeIDs),
 	"test": func(args []string) values {
 		if len(args) == 0 {
-			return words(string(throne.TestLatency), string(throne.TestIP), string(throne.TestSpeed))
+			return words(string(throne.TestLatency), string(throne.TestIP), string(throne.TestSpeed), string(throne.TestCompound))
 		}
 		return commaList(profileIDs)
 	},

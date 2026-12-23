@@ -73,6 +73,7 @@ func cmdConnect(c *cli, fs *flag.FlagSet, args []string) error {
 	fs.Var(&group, "group", "best: pick from this group `ID` (default: the group Throne shows)")
 	name := fs.String("name", "", "best: pick from the profiles whose names match this `regex`")
 	fs.Var(&maxAge, "max-age", "best: retest profiles whose latency result is older than this `duration` (default 1h; 0 retests all)")
+	excludeFailedSpeed := fs.Bool("exclude-failed-speed", false, "best: ignore profiles whose last speed test failed")
 	restart := fs.Bool("restart", false, "restart the profile if it already runs")
 	noWait := fs.Bool("no-wait", false, "return at once instead of waiting for the profile to start")
 	pos, err := c.parse(fs, args, 1, 1)
@@ -80,8 +81,8 @@ func cmdConnect(c *cli, fs *flag.FlagSet, args []string) error {
 		return err
 	}
 	target := pos[0]
-	if target != "best" && (group.set || *name != "" || maxAge.set) {
-		return c.usageErr("--group, --name and --max-age go with connect best")
+	if target != "best" && (group.set || *name != "" || maxAge.set || *excludeFailedSpeed) {
+		return c.usageErr("--group, --name, --max-age and --exclude-failed-speed go with connect best")
 	}
 	var id int
 	if target != "last" && target != "best" {
@@ -108,6 +109,9 @@ func cmdConnect(c *cli, fs *flag.FlagSet, args []string) error {
 		}
 		if maxAge.set {
 			opts = append(opts, throne.MaxAge(maxAge.d))
+		}
+		if *excludeFailedSpeed {
+			opts = append(opts, throne.ExcludeFailedSpeed())
 		}
 		st, err = cl.ConnectLowestLatency(ctx, sel, opts...)
 	default:
@@ -241,27 +245,64 @@ func cmdTest(c *cli, fs *flag.FlagSet, args []string) error {
 	var group optInt
 	fs.Var(&group, "group", "test the profiles of this group `ID`")
 	name := fs.String("name", "", "with --group: only the profiles whose names match this `regex`")
+	url := fs.Bool("url", false, "compound: run the URL latency step")
+	services := fs.Bool("services", false, "compound: run the service check step")
+	speed := fs.Bool("speed", false, "compound: run the speed test step")
+	serviceIDs := fs.String("service-ids", "", "compound: comma-separated service check `IDs`")
 	noWait := fs.Bool("no-wait", false, "start the test and return at once")
 	pos, err := c.parse(fs, args, 1, -1)
 	if err != nil {
 		return err
 	}
 	kind := throne.TestKind(pos[0])
-	if kind != throne.TestLatency && kind != throne.TestIP && kind != throne.TestSpeed {
-		return c.usageErr("want latency, ip or speed, not %q", pos[0])
+	if kind != throne.TestLatency && kind != throne.TestIP && kind != throne.TestSpeed && kind != throne.TestCompound {
+		return c.usageErr("want latency, ip, speed or compound, not %q", pos[0])
+	}
+	given := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	compound := kind == throne.TestCompound
+	if !compound && (given["url"] || given["services"] || given["speed"] || given["service-ids"]) {
+		return c.usageErr("--url, --services, --speed and --service-ids go with test compound")
 	}
 	sel, err := c.selection(group, *name, pos[1:])
 	if err != nil {
 		return err
+	}
+	var testOpts throne.CompoundTestOptions
+	if compound {
+		if given["url"] {
+			v := *url
+			testOpts.URL = &v
+		}
+		if given["services"] {
+			v := *services
+			testOpts.Services = &v
+		}
+		if given["speed"] {
+			v := *speed
+			testOpts.Speed = &v
+		}
+		if given["service-ids"] {
+			ids, err := parseServiceIDs(*serviceIDs)
+			if err != nil {
+				return c.usageErr("%v", err)
+			}
+			testOpts.ServiceIDs = ids
+		}
 	}
 	cl, ctx, err := c.open()
 	if err != nil {
 		return err
 	}
 	var job *throne.Job
-	if *noWait {
+	switch {
+	case compound && *noWait:
+		job, err = cl.StartCompoundTest(ctx, sel, testOpts)
+	case compound:
+		job, err = cl.RunCompoundTest(ctx, sel, testOpts)
+	case *noWait:
 		job, err = cl.StartTest(ctx, kind, sel)
-	} else {
+	default:
 		job, err = cl.RunTest(ctx, kind, sel)
 	}
 	if err != nil {
@@ -460,4 +501,22 @@ func (c *cli) selection(group optInt, name string, args []string) (throne.Select
 		return throne.Selection{}, c.usageErr("%v", err)
 	}
 	return throne.SelectProfiles(ids...), nil
+}
+
+// parseServiceIDs splits the comma-separated ids of --service-ids, trimming the spaces
+// around the items, keeping the first of each duplicate and refusing empty ones.
+func parseServiceIDs(s string) ([]string, error) {
+	var ids []string
+	seen := map[string]bool{}
+	for item := range strings.SplitSeq(s, ",") {
+		id := strings.TrimSpace(item)
+		if id == "" {
+			return nil, fmt.Errorf("--service-ids holds an empty id")
+		}
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
 }

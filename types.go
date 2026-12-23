@@ -347,9 +347,10 @@ type TestKind string
 
 // Test kinds.
 const (
-	TestLatency TestKind = "latency" // Throne's URL test
-	TestIP      TestKind = "ip"      // exit IP test
-	TestSpeed   TestKind = "speed"   // speed test, in the mode set in Throne
+	TestLatency  TestKind = "latency"  // Throne's URL test
+	TestIP       TestKind = "ip"       // exit IP test
+	TestSpeed    TestKind = "speed"    // speed test, in the mode set in Throne
+	TestCompound TestKind = "compound" // url, services and speed steps in one test
 )
 
 // Values of Job.State.

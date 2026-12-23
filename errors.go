@@ -48,6 +48,7 @@ const (
 	CodeCoreUnavailable        = "core_unavailable"
 	CodeExiting                = "exiting"
 	CodeRestarting             = "restarting"
+	CodeServiceUnavailable     = "service_unavailable"
 )
 
 // Deprecated: only an older Throne sends it; imports into subscription groups are allowed now.
