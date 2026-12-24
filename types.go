@@ -34,6 +34,53 @@ type Profile struct {
 	TrafficDown int64 `json:"traffic_down"`
 	// Running says whether Throne runs this profile.
 	Running bool `json:"running"`
+	// ServiceChecks is the result of the last service check test, when Throne ran one.
+	ServiceChecks *ServiceChecks `json:"service_checks,omitempty"`
+}
+
+// ServiceChecks is the result of Throne's service check test for a profile, as
+// ServiceChecks::ResultJson reports it.
+type ServiceChecks struct {
+	At     int64                  `json:"at"`
+	Error  string                 `json:"error"`
+	Cats   []ServiceCheckCategory `json:"cats"`
+	Checks []ServiceCheck         `json:"checks"`
+	IP     []ServiceCheckIP       `json:"ip"`
+}
+
+// HasResult says whether the service checks hold any result.
+func (sc *ServiceChecks) HasResult() bool {
+	return sc != nil && (sc.At != 0 || sc.Error != "" || len(sc.Checks) > 0 || len(sc.IP) > 0)
+}
+
+// ServiceCheckCategory is one category of Throne's service check definitions.
+type ServiceCheckCategory struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Icon string `json:"icon"`
+}
+
+// ServiceCheck is the result of one service check.
+type ServiceCheck struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Cat    string `json:"cat"`
+	Status string `json:"status"`
+	Region string `json:"region"`
+	Note   string `json:"note"`
+}
+
+// ServiceCheckIP is one exit IP that the service checks report on.
+type ServiceCheckIP struct {
+	Provider string   `json:"provider"`
+	IP       string   `json:"ip"`
+	CC       string   `json:"cc"`
+	ASN      string   `json:"asn"`
+	Org      string   `json:"org"`
+	Type     string   `json:"type"`
+	Risk     int      `json:"risk"`
+	Flags    []string `json:"flags"`
+	Error    string   `json:"error"`
 }
 
 // Group is a group of profiles.
@@ -350,6 +397,7 @@ const (
 	TestLatency  TestKind = "latency"  // Throne's URL test
 	TestIP       TestKind = "ip"       // exit IP test
 	TestSpeed    TestKind = "speed"    // speed test, in the mode set in Throne
+	TestServices TestKind = "services" // enabled service checks
 	TestCompound TestKind = "compound" // url, services and speed steps in one test
 )
 

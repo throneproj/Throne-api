@@ -128,6 +128,12 @@ func writeProfiles(w io.Writer, profiles []throne.Profile) {
 		fmt.Fprintln(w, "No profiles.")
 		return
 	}
+	for _, p := range profiles {
+		if p.ServiceChecks.HasResult() {
+			writeProfilesWithServices(w, profiles)
+			return
+		}
+	}
 	fmt.Fprintln(w, "\tID\tGROUP\tNAME\tTYPE\tLATENCY\tDOWNLOAD\tUPLOAD\tCOUNTRY\tEXIT IP\tADDRESS")
 	for _, p := range profiles {
 		mark := ""
@@ -138,6 +144,40 @@ func writeProfiles(w io.Writer, profiles []throne.Profile) {
 			dash(p.Type), latency(p.LatencyMS), speed(p.DownloadBPS), speed(p.UploadBPS), dash(p.Country),
 			dash(p.IPOut), dash(p.Address))
 	}
+}
+
+// writeProfilesWithServices writes the profiles table with an extra SERVICES column.
+func writeProfilesWithServices(w io.Writer, profiles []throne.Profile) {
+	fmt.Fprintln(w, "\tID\tGROUP\tNAME\tTYPE\tLATENCY\tDOWNLOAD\tUPLOAD\tCOUNTRY\tEXIT IP\tSERVICES\tADDRESS")
+	for _, p := range profiles {
+		mark := ""
+		if p.Running {
+			mark = "*"
+		}
+		fmt.Fprintf(w, "%s\t%d\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", mark, p.ID, p.Group, clean(p.Name),
+			dash(p.Type), latency(p.LatencyMS), speed(p.DownloadBPS), speed(p.UploadBPS), dash(p.Country),
+			dash(p.IPOut), serviceCell(p.ServiceChecks), dash(p.Address))
+	}
+}
+
+// serviceCell renders one profile's service check result.
+func serviceCell(sc *throne.ServiceChecks) string {
+	if !sc.HasResult() {
+		return "-"
+	}
+	if sc.Error != "" {
+		return "failed"
+	}
+	if len(sc.Checks) == 0 {
+		return "checked"
+	}
+	passed := 0
+	for _, chk := range sc.Checks {
+		if chk.Status == "available" || chk.Status == "partial" {
+			passed++
+		}
+	}
+	return fmt.Sprintf("%d/%d", passed, len(sc.Checks))
 }
 
 func writeRoutes(w io.Writer, routes []throne.Route) {

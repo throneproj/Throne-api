@@ -429,6 +429,7 @@ its next start.
 | `ip_out` | Exit IP address from the last IP test, or `""` |
 | `traffic_up`, `traffic_down` | Bytes sent and received through this profile, as Throne shows them |
 | `running` | Whether this is the profile Throne is running |
+| `service_checks` | The last service check test result, when Throne ran one: `at` when it ran in Unix seconds, `error` why it failed, `cats` the check categories, `checks` each check's status, and `ip` the exit IPs the checks report on |
 
 ### Group
 
@@ -617,7 +618,7 @@ Describes the rules, so that a client need not know their attributes:
 
 | Field | |
 |---|---|
-| `kind` | `latency`, `ip`, `speed` or `compound` |
+| `kind` | `latency`, `ip`, `speed`, `services` or `compound`; `services` runs Throne's enabled service checks on up to 100 profiles |
 | `state` | `running`, `done` or `cancelled` |
 | `profile_ids` | The profiles being tested, in test order |
 | `results` | The tested profiles as they are after the test. Only present once `state` is not `running` |
@@ -1176,7 +1177,7 @@ Throne runs one test at a time, whether the API or its window started it.
 
 | Field | |
 |---|---|
-| `kind` | `latency` (Throne's URL test), `ip` (exit IP test), `speed` (speed test, in the mode set in Throne) or `compound` |
+| `kind` | `latency` (Throne's URL test), `ip` (exit IP test), `speed` (speed test, in the mode set in Throne), `services` (Throne's enabled service checks, on up to 100 profiles) or `compound` |
 | selection | See [Selecting profiles](#selecting-profiles) |
 | `wait` | Default `false`. With `true`, respond when the test finishes |
 | `timeout` | Seconds to wait when `wait` is true: 1 to 300, default 300 |

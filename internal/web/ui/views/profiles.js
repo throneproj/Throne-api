@@ -13,7 +13,7 @@ import { ImportDialog, GroupDialog, ProfileConfigDialog } from './profile-dialog
 const PAGE = 300;
 const NO_PROFILES = [];
 const NO_GROUPS = [];
-const KIND_LABELS = { latency: 'Latency test', ip: 'IP test', speed: 'Speed test', compound: 'Compound test' };
+const KIND_LABELS = { latency: 'Latency test', ip: 'IP test', speed: 'Speed test', services: 'Services test', compound: 'Compound test' };
 const SORTS = [
   ['order', 'Throne order'],
   ['name', 'Name'],

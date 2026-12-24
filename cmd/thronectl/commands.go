@@ -255,8 +255,8 @@ func cmdTest(c *cli, fs *flag.FlagSet, args []string) error {
 		return err
 	}
 	kind := throne.TestKind(pos[0])
-	if kind != throne.TestLatency && kind != throne.TestIP && kind != throne.TestSpeed && kind != throne.TestCompound {
-		return c.usageErr("want latency, ip, speed or compound, not %q", pos[0])
+	if kind != throne.TestLatency && kind != throne.TestIP && kind != throne.TestSpeed && kind != throne.TestServices && kind != throne.TestCompound {
+		return c.usageErr("want latency, ip, speed, services or compound, not %q", pos[0])
 	}
 	given := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })

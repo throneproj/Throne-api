@@ -461,7 +461,7 @@ var argValues = map[string]func(args []string) values{
 	"route":      first(routeIDs),
 	"test": func(args []string) values {
 		if len(args) == 0 {
-			return words(string(throne.TestLatency), string(throne.TestIP), string(throne.TestSpeed), string(throne.TestCompound))
+			return words(string(throne.TestLatency), string(throne.TestIP), string(throne.TestSpeed), string(throne.TestServices), string(throne.TestCompound))
 		}
 		return commaList(profileIDs)
 	},

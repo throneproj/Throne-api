@@ -63,7 +63,7 @@ func init() {
 		{"proxy", "on | off | toggle [--no-wait]", "Switch the system proxy.", cmdProxy},
 		{"routes", "", "List the routing profiles.", cmdRoutes},
 		{"route", "<id> [--no-wait]", "Activate a routing profile.", cmdRoute},
-		{"test", "latency | ip | speed | compound (--group N [--name REGEX] | <id>...) [--url] [--services] [--speed] [--service-ids ID,...] [--no-wait]",
+		{"test", "latency | ip | speed | services | compound (--group N [--name REGEX] | <id>...) [--url] [--services] [--speed] [--service-ids ID,...] [--no-wait]",
 			"Test profiles and show the results. Tests can take minutes: raise --timeout, or use --no-wait.", cmdTest},
 		{"jobs", "", "List the recent tests.", cmdJobs},
 		{"job", "<id>", "Show a test and its results.", cmdJob},

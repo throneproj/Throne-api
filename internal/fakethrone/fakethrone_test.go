@@ -86,3 +86,43 @@ func TestFake(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCompoundAndExcludeFailedSpeed(t *testing.T) {
+	s, err := fakethrone.Start("127.0.0.1:0", fakethrone.Config{Key: testKey, Seed: 7})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	key, err := throne.ParseKey(testKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := throne.New(s.Addr(), key)
+	ctx := t.Context()
+
+	sel := throne.SelectProfiles(0, 1)
+	job, err := c.RunCompoundTest(ctx, sel, throne.CompoundTestOptions{})
+	if err != nil || job.State != throne.JobDone || len(job.Results) != 2 {
+		t.Fatalf("RunCompoundTest = %+v, %v", job, err)
+	}
+	job, err = c.RunTest(ctx, throne.TestServices, sel)
+	if err != nil || job.State != throne.JobDone || len(job.Results) != 2 {
+		t.Fatalf("RunTest services = %+v, %v", job, err)
+	}
+	hasChecks := false
+	for _, p := range job.Results {
+		if p.ServiceChecks.HasResult() && len(p.ServiceChecks.Checks) > 0 {
+			hasChecks = true
+		}
+	}
+	if !hasChecks {
+		t.Fatalf("expected service_checks on at least one profile: %+v", job.Results)
+	}
+	on, off := true, false
+	if _, err := c.RunCompoundTest(ctx, sel, throne.CompoundTestOptions{URL: &on, Services: &off, ServiceIDs: []string{"a"}}); err == nil {
+		t.Fatal("compound with service_ids and services=false must fail")
+	}
+	if _, err := c.ConnectLowestLatency(ctx, throne.SelectGroup(0, ""), throne.ExcludeFailedSpeed()); err != nil {
+		t.Fatalf("ConnectLowestLatency = %v", err)
+	}
+}

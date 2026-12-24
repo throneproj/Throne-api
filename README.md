@@ -154,7 +154,7 @@ Flags work before or after the command.
 | `toggle [--no-wait]` | `connect last` when idle, else `disconnect` |
 | `tun on \| off \| toggle`, `proxy on \| off \| toggle` | Tun mode, system proxy |
 | `routes`, `route <id>` | List the routing profiles, activate one |
-| `test latency \| ip \| speed \| compound (--group N [--name REGEX] \| <id>...) [--url] [--services] [--speed] [--service-ids ID,...] [--no-wait]` | Run a test and show the results. `--url`, `--services`, `--speed` and `--service-ids` are for `compound` only |
+| `test latency \| ip \| speed \| services \| compound (--group N [--name REGEX] \| <id>...) [--url] [--services] [--speed] [--service-ids ID,...] [--no-wait]` | Run a test and show the results. `--url`, `--services`, `--speed` and `--service-ids` are for `compound` only |
 | `jobs`, `job <id>`, `cancel <id>` | Recent tests, one test, stop a test |
 | `clear (--group N [--name REGEX] \| <id>...)` | Clear test results |
 | `live` | Current traffic rates |
