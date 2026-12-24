@@ -1375,9 +1375,14 @@ switch. Both lists are validated fail-closed:
   `[A-Za-z0-9._-]` characters on Linux and macOS, and up to 256 UTF-16 code units
   without Unicode control characters on Windows.
 
-On macOS, removing an allowed CIDR drops existing non-stateful TCP flows to that range so
-clients reconnect. A change applies immediately, by reloading the kill switch guard,
-without restarting the running profile or Tun.
+Adding a LAN subnet to `kill_switch_allow_cidrs` also reopens DNS (53/853) to resolvers
+in that subnet.
+
+On macOS, prefer `kill_switch_allow_cidrs` over `kill_switch_allow_interfaces`: `utunN`
+names can change, and another VPN reusing the name inherits the exemption. Removing an
+allowed CIDR drops existing non-stateful TCP flows to that range so clients reconnect. A
+change applies immediately, by reloading the kill switch guard, without restarting the
+running profile or Tun.
 
 When the kill switch is on but cannot work, `kill_switch` is `failed` in the
 [Status](#status) and `degraded` is `kill_switch_failed`. Throne then refuses to start

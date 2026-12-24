@@ -73,8 +73,8 @@ export const SETTINGS_GROUPS = [
     title: 'Kill switch',
     keys: [
       { key: 'kill_switch', label: 'Kill switch', type: 'bool' },
-      { key: 'kill_switch_allow_cidrs', label: 'Allowed CIDRs', type: 'list', help: 'Comma-separated IP addresses or CIDRs exempted above the LAN DNS block. Rejects /0, sets covering all IPv4 or IPv6 unicast (2000::/3), IPv4-mapped IPv6, and zone IDs; an external VPN gateway endpoint must also be reachable.' },
-      { key: 'kill_switch_allow_interfaces', label: 'Allowed interfaces', type: 'list', help: 'Comma-separated network interface names (or adapter aliases on Windows) exempted above the LAN DNS block. No commas in a name; listing a physical uplink permits all traffic over it.' },
+      { key: 'kill_switch_allow_cidrs', label: 'Allowed CIDRs', type: 'list', help: 'Comma-separated IP addresses or CIDRs exempted above the LAN DNS block. Rejects /0, sets covering all IPv4 or IPv6 unicast (2000::/3), IPv4-mapped IPv6, and zone IDs; an external VPN gateway endpoint must also be reachable. Adding a LAN subnet also reopens DNS (53/853) to resolvers in that subnet.' },
+      { key: 'kill_switch_allow_interfaces', label: 'Allowed interfaces', type: 'list', help: 'Comma-separated network interface names (or adapter aliases on Windows) exempted above the LAN DNS block. No commas in a name; listing a physical uplink permits all traffic over it. On macOS, prefer Allowed CIDRs: utunN names can change and another VPN reusing the name inherits the exemption.' },
     ],
   },
 ];
