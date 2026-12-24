@@ -1194,13 +1194,17 @@ one must be `true`; when none of the three is given, Throne uses the saved
 back to `url: true` and `speed: true` when all three are off. The steps run `url` ->
 `services` -> `speed`, and at most 100 of the fastest profiles that passed the URL step
 enter `services`. The service checks run in Throne's definition order rather than the
-caller's order. `service_ids` is refused when `services` is false or when the list is
-empty, holds empty strings or unknown ids; omitting `service_ids` when `services` is
-`true` falls back to the saved `compound_test_service_ids` setting. A compound test with
+caller's order. `service_ids` is refused when `services` is false, or when the list is
+empty or holds empty strings; an explicit list holding an unknown id is refused too.
+Omitting `service_ids` when `services` is `true` falls back to the saved
+`compound_test_service_ids` setting; unknown ids there are skipped, and the response is
+400 only when none of the saved ids match the current definitions. A compound test with
 `services` and no `url` checks at most 100 profiles. Throne ignores the saved
 `compound_test_remove_unavailable` setting, so `remove_unavailable` is always `false`
 through the API. When the service check definitions cannot be loaded, the response is
-503 `service_unavailable`.
+503 `service_unavailable`. When `services` runs, Throne loads and validates the service
+check definitions before creating the job; when `wait` is `true` the load counts against
+`timeout`.
 
 Errors: `bad_request`, `not_found` (unknown group), `no_profiles` (the selection is
 empty; `autoselector` profiles are skipped before this check), `busy` (a test is already
@@ -1779,7 +1783,7 @@ Errors: `busy` (a profile is starting or stopping, as while a restore stops it),
 | `mixed_inbound_disabled` | 409 | The system proxy needs Throne's mixed inbound |
 | `system_proxy_unsupported` | 409 | Headless Throne never sets the system proxy |
 | `tun_conflict` | 409 | Something else on this computer holds Tun, such as another Throne; the message says what (see [One Tun per computer](#one-tun-per-computer)) |
-| `no_working_profile` | 409 | No candidate passed the latency test |
+| `no_working_profile` | 409 | No candidate passed the latency test (or the exclude_failed_speed filter) |
 | `stats_disabled` | 409 | Traffic statistics, or the statistics that list connections, are turned off |
 | `editing` | 409 | What the request would change is open in an editor in Throne |
 | `last_group` | 409 | Throne keeps at least one group |
