@@ -5,20 +5,25 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"math"
 	"net"
+	"net/netip"
 	"net/url"
 	"reflect"
 	"regexp"
+	"runtime"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf16"
 
 	throne "github.com/throneproj/Throne-api"
 )
@@ -950,6 +955,181 @@ var settingSpecs = map[string]settingSpec{
 	"ntp_interval":                 {kind: "string", restart: "profile", check: duration},
 }
 
+// u128 is a 128-bit unsigned integer stored as a hi/lo pair of uint64s.
+type u128 struct{ hi, lo uint64 }
+
+// compare orders two u128 values, returning -1, 0 or 1.
+func (a u128) compare(b u128) int {
+	if a.hi != b.hi {
+		if a.hi < b.hi {
+			return -1
+		}
+		return 1
+	}
+	if a.lo < b.lo {
+		return -1
+	}
+	if a.lo > b.lo {
+		return 1
+	}
+	return 0
+}
+
+// u128Inc returns a+1, saturating at the maximum u128 value.
+func u128Inc(a u128) u128 {
+	if a.lo != ^uint64(0) {
+		return u128{hi: a.hi, lo: a.lo + 1}
+	}
+	if a.hi == ^uint64(0) {
+		return a
+	}
+	return u128{hi: a.hi + 1, lo: 0}
+}
+
+// killSwitchCIDRsProblem validates CIDR prefixes and bare IP addresses of the
+// kill switch allow list. Merged ranges that would cover the default route or
+// all unicast space are rejected.
+func killSwitchCIDRsProblem(items []string) string {
+	var v4 [][2]uint32
+	var v6 [][2]u128
+	for _, item := range items {
+		t := strings.TrimSpace(item)
+		if t == "" {
+			return "empty CIDR"
+		}
+		if strings.Contains(t, "%") {
+			return fmt.Sprintf("%q: zone identifiers are not allowed", t)
+		}
+		var p netip.Prefix
+		if pp, err := netip.ParsePrefix(t); err == nil {
+			p = pp
+		} else if a, err := netip.ParseAddr(t); err == nil {
+			p = netip.PrefixFrom(a, a.BitLen())
+		} else {
+			return fmt.Sprintf("%q is not an IP address or CIDR", t)
+		}
+		if p.Addr().Is4In6() {
+			return fmt.Sprintf("%q: IPv4-in-IPv6 addresses are not allowed", t)
+		}
+		if p.Bits() == 0 {
+			return fmt.Sprintf("%q: prefix length 0 matches the default route", t)
+		}
+		p = p.Masked()
+		if p.Addr().Is4() {
+			b := p.Addr().As4()
+			lo := binary.BigEndian.Uint32(b[:])
+			hi := lo | ((uint32(1) << (32 - p.Bits())) - 1)
+			v4 = append(v4, [2]uint32{lo, hi})
+		} else {
+			b := p.Addr().As16()
+			lo := u128{hi: binary.BigEndian.Uint64(b[:8]), lo: binary.BigEndian.Uint64(b[8:])}
+			n := uint(128 - p.Bits())
+			var m u128
+			switch {
+			case n == 0:
+			case n <= 64:
+				m.lo = ^uint64(0) >> (64 - n)
+			default:
+				m.lo = ^uint64(0)
+				m.hi = ^uint64(0) >> (128 - n)
+			}
+			v6 = append(v6, [2]u128{lo, {lo.hi | m.hi, lo.lo | m.lo}})
+		}
+	}
+	slices.SortFunc(v4, func(a, b [2]uint32) int {
+		switch {
+		case a[0] < b[0]:
+			return -1
+		case a[0] > b[0]:
+			return 1
+		case a[1] < b[1]:
+			return -1
+		case a[1] > b[1]:
+			return 1
+		}
+		return 0
+	})
+	merged := v4[:0]
+	for _, r := range v4 {
+		if n := len(merged); n > 0 {
+			last := &merged[n-1]
+			if last[1] == ^uint32(0) || r[0] <= last[1]+1 {
+				if r[1] > last[1] {
+					last[1] = r[1]
+				}
+				continue
+			}
+		}
+		merged = append(merged, r)
+	}
+	for _, r := range merged {
+		if r[0] == 0 && r[1] >= 0xDFFFFFFF {
+			return "the merged ranges cover all IPv4 unicast space"
+		}
+	}
+	slices.SortFunc(v6, func(a, b [2]u128) int {
+		if c := a[0].compare(b[0]); c != 0 {
+			return c
+		}
+		return a[1].compare(b[1])
+	})
+	merged6 := v6[:0]
+	for _, r := range v6 {
+		if n := len(merged6); n > 0 {
+			last := &merged6[n-1]
+			if r[0].compare(u128Inc(last[1])) <= 0 {
+				if r[1].compare(last[1]) > 0 {
+					last[1] = r[1]
+				}
+				continue
+			}
+		}
+		merged6 = append(merged6, r)
+	}
+	defLo, defHi := u128{hi: 0x2000000000000000}, u128{hi: 0x3FFFFFFFFFFFFFFF, lo: ^uint64(0)}
+	for _, r := range merged6 {
+		if r[0].compare(defLo) <= 0 && r[1].compare(defHi) >= 0 {
+			return "the merged ranges cover all IPv6 global unicast space"
+		}
+	}
+	return ""
+}
+
+// killSwitchInterfacesProblem validates kill switch interface names.
+func killSwitchInterfacesProblem(items []string) string {
+	for _, item := range items {
+		t := strings.TrimSpace(item)
+		if t == "" {
+			return "empty interface name"
+		}
+		if strings.Contains(t, ",") {
+			return fmt.Sprintf("interface %q: commas are not allowed", t)
+		}
+		if runtime.GOOS == "windows" {
+			if len(utf16.Encode([]rune(t))) > 256 {
+				return fmt.Sprintf("interface %q: name is too long", t)
+			}
+			for _, r := range t {
+				if unicode.IsControl(r) {
+					return fmt.Sprintf("interface %q: control characters are not allowed", t)
+				}
+			}
+			continue
+		}
+		if len(t) > 15 {
+			return fmt.Sprintf("interface %q: name is longer than 15 characters", t)
+		}
+		for i := range len(t) {
+			c := t[i]
+			if (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-' {
+				continue
+			}
+			return fmt.Sprintf("interface %q: %q is not allowed", t, c)
+		}
+	}
+	return ""
+}
+
 func oneOf(values ...string) func(string) string {
 	return func(v string) string {
 		if slices.Contains(values, v) {
@@ -1092,6 +1272,17 @@ func (s *Server) putSettings(_ context.Context, r *request) *response {
 			return badRequest("%s: %s", k, problem)
 		}
 		next[k], changed = nv, append(changed, k)
+	}
+	// Validate kill switch allow lists as a whole before applying.
+	if v, ok := next["kill_switch_allow_cidrs"].([]string); ok {
+		if msg := killSwitchCIDRsProblem(v); msg != "" {
+			return badRequest("kill_switch_allow_cidrs: %s", msg)
+		}
+	}
+	if v, ok := next["kill_switch_allow_interfaces"].([]string); ok {
+		if msg := killSwitchInterfacesProblem(v); msg != "" {
+			return badRequest("kill_switch_allow_interfaces: %s", msg)
+		}
 	}
 	ports := map[int]string{}
 	for _, k := range []string{"inbound_port", "dns_in_port", "clash_api_port", "singbox_api_port"} {

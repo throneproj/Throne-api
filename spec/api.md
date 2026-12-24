@@ -1361,10 +1361,23 @@ another address of the device gets its replies through too. Programs on other po
 exception: an SSH session from outside the local network ends when the kill switch arms.
 
 `kill_switch_allow_cidrs` and `kill_switch_allow_interfaces` are evaluated ahead of the LAN
-DNS port 53 and 853 block, so overlays such as Tailscale (`100.64.0.0/10` with MagicDNS),
-corporate VPNs, and explicit management hosts keep working without weakening LAN DNS blocking
-for ordinary `allow_lan` traffic; `/0` prefixes are rejected fail-closed. A change applies at
-once, by reloading the kill switch guard, without restarting the running profile or Tun.
+DNS port 53 and 853 block, without weakening LAN DNS blocking for ordinary `allow_lan`
+traffic. Neither list keeps an external VPN or overlay working by itself: its outer
+transport endpoint, such as a fixed corporate gateway IP, must also be reachable, not just
+the inner overlay subnet, so `100.64.0.0/10` alone does not keep Tailscale up. Listing a
+physical uplink interface allows all traffic over that interface, bypassing the kill
+switch. Both lists are validated fail-closed:
+
+- CIDRs reject `/0` prefixes, sets covering all IPv4 unicast (`0.0.0.0`-`223.255.255.255`)
+  or all IPv6 global unicast (`2000::/3`), IPv4-mapped IPv6 addresses (`::ffff:0:0/96`),
+  and IPv6 zone IDs (`%`).
+- Interface names reject commas on all platforms, allow up to 15 ASCII
+  `[A-Za-z0-9._-]` characters on Linux and macOS, and up to 256 UTF-16 code units
+  without Unicode control characters on Windows.
+
+On macOS, removing an allowed CIDR drops existing non-stateful TCP flows to that range so
+clients reconnect. A change applies immediately, by reloading the kill switch guard,
+without restarting the running profile or Tun.
 
 When the kill switch is on but cannot work, `kill_switch` is `failed` in the
 [Status](#status) and `degraded` is `kill_switch_failed`. Throne then refuses to start

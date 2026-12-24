@@ -86,3 +86,43 @@ func TestFake(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestKillSwitchAllowListValidation(t *testing.T) {
+	s, err := fakethrone.Start("127.0.0.1:0", fakethrone.Config{Key: testKey, Seed: 7})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	key, err := throne.ParseKey(testKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := throne.New(s.Addr(), key)
+	ctx := t.Context()
+
+	for _, tc := range []struct {
+		key   string
+		items []string
+		bad   bool
+	}{
+		{"kill_switch_allow_cidrs", []string{"100.64.0.0/10"}, false},
+		{"kill_switch_allow_cidrs", []string{"192.0.2.7"}, false},
+		{"kill_switch_allow_cidrs", []string{"fd7a:115c:a1e0::ffff:1"}, false},
+		{"kill_switch_allow_interfaces", []string{"eth0"}, false},
+		{"kill_switch_allow_interfaces", []string{"wg0"}, false},
+		{"kill_switch_allow_cidrs", []string{"0.0.0.0/0"}, true},
+		{"kill_switch_allow_cidrs", []string{"::/0"}, true},
+		{"kill_switch_allow_cidrs", []string{"2000::/3"}, true},
+		{"kill_switch_allow_cidrs", []string{"0.0.0.0/1", "128.0.0.0/1"}, true},
+		{"kill_switch_allow_cidrs", []string{"0.0.0.0/1", "128.0.0.0/2", "192.0.0.0/3"}, true},
+		{"kill_switch_allow_cidrs", []string{"2000::/4", "3000::/4"}, true},
+		{"kill_switch_allow_cidrs", []string{"::ffff:192.0.2.1/128"}, true},
+		{"kill_switch_allow_cidrs", []string{"fe80::1%eth0"}, true},
+		{"kill_switch_allow_interfaces", []string{"Corp, VPN"}, true},
+		{"kill_switch_allow_interfaces", []string{"eth0;id"}, true},
+	} {
+		if _, err := c.SetSettings(ctx, map[string]any{tc.key: tc.items}); (err != nil) != tc.bad {
+			t.Errorf("SetSettings(%s = %v): err = %v, want error = %v", tc.key, tc.items, err, tc.bad)
+		}
+	}
+}

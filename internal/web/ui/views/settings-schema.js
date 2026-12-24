@@ -73,8 +73,8 @@ export const SETTINGS_GROUPS = [
     title: 'Kill switch',
     keys: [
       { key: 'kill_switch', label: 'Kill switch', type: 'bool' },
-      { key: 'kill_switch_allow_cidrs', label: 'Allowed CIDRs', type: 'list', help: 'Comma-separated IP addresses or CIDRs exempted above the LAN DNS block. /0 prefixes are rejected.' },
-      { key: 'kill_switch_allow_interfaces', label: 'Allowed interfaces', type: 'list', help: 'Comma-separated network interface names (or adapter aliases on Windows) exempted above the LAN DNS block.' },
+      { key: 'kill_switch_allow_cidrs', label: 'Allowed CIDRs', type: 'list', help: 'Comma-separated IP addresses or CIDRs exempted above the LAN DNS block. Rejects /0, sets covering all IPv4 or IPv6 unicast (2000::/3), IPv4-mapped IPv6, and zone IDs; an external VPN gateway endpoint must also be reachable.' },
+      { key: 'kill_switch_allow_interfaces', label: 'Allowed interfaces', type: 'list', help: 'Comma-separated network interface names (or adapter aliases on Windows) exempted above the LAN DNS block. No commas in a name; listing a physical uplink permits all traffic over it.' },
     ],
   },
 ];
