@@ -52,7 +52,7 @@ func init() {
 		{"status", "", "Show the connection state.", cmdStatus},
 		{"groups", "", "List the groups.", cmdGroups},
 		{"profiles", "[--group N] [--name REGEX] [--ids 1,2]", "List profiles.", cmdProfiles},
-		{"connect", "<id> | last | best [--group N] [--name REGEX] [--max-age 1h] [--exclude-failed-speed] [--restart] [--no-wait]",
+		{"connect", "<id> | last | best [--group N] [--name REGEX] [--max-age 1h] [--restart] [--no-wait]",
 			"Start a profile: by ID, the last one, or the one with the lowest latency.", cmdConnect},
 		{"disconnect", "[--no-wait]", "Stop the running profile.", cmdDisconnect},
 		{"toggle", "[--no-wait]", "Connect the last profile when idle, else disconnect.", cmdToggle},

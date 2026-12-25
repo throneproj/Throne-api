@@ -87,7 +87,7 @@ func TestFake(t *testing.T) {
 	}
 }
 
-func TestCompoundAndExcludeFailedSpeed(t *testing.T) {
+func TestCompound(t *testing.T) {
 	s, err := fakethrone.Start("127.0.0.1:0", fakethrone.Config{Key: testKey, Seed: 7})
 	if err != nil {
 		t.Fatal(err)
@@ -119,10 +119,25 @@ func TestCompoundAndExcludeFailedSpeed(t *testing.T) {
 		t.Fatalf("expected service_checks on at least one profile: %+v", job.Results)
 	}
 	on, off := true, false
-	if _, err := c.RunCompoundTest(ctx, sel, throne.CompoundTestOptions{URL: &on, Services: &off, ServiceIDs: []string{"a"}}); err == nil {
-		t.Fatal("compound with service_ids and services=false must fail")
+	for name, opts := range map[string]throne.CompoundTestOptions{
+		"service_ids without services": {URL: &on, Services: &off, ServiceIDs: []string{"chatgpt"}},
+		"no step":                      {URL: &off},
+	} {
+		if _, err := c.RunCompoundTest(ctx, sel, opts); throne.ErrorCode(err) != throne.CodeBadRequest {
+			t.Errorf("%s: %v, want bad_request", name, err)
+		}
 	}
-	if _, err := c.ConnectLowestLatency(ctx, throne.SelectGroup(0, ""), throne.ExcludeFailedSpeed()); err != nil {
-		t.Fatalf("ConnectLowestLatency = %v", err)
+
+	if _, err := c.ClearResults(ctx, sel); err != nil {
+		t.Fatal(err)
+	}
+	job, err = c.RunCompoundTest(ctx, sel, throne.CompoundTestOptions{Services: &on, ServiceIDs: []string{"chatgpt", "gone"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range job.Results {
+		if len(p.ServiceChecks.Checks) != 1 || p.ServiceChecks.Checks[0].ID != "chatgpt" || p.LatencyAt != 0 || p.DownloadBPS != 0 {
+			t.Errorf("services step alone: %+v, checks %+v", p, p.ServiceChecks)
+		}
 	}
 }

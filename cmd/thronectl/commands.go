@@ -73,7 +73,6 @@ func cmdConnect(c *cli, fs *flag.FlagSet, args []string) error {
 	fs.Var(&group, "group", "best: pick from this group `ID` (default: the group Throne shows)")
 	name := fs.String("name", "", "best: pick from the profiles whose names match this `regex`")
 	fs.Var(&maxAge, "max-age", "best: retest profiles whose latency result is older than this `duration` (default 1h; 0 retests all)")
-	excludeFailedSpeed := fs.Bool("exclude-failed-speed", false, "best: ignore profiles whose last speed test failed")
 	restart := fs.Bool("restart", false, "restart the profile if it already runs")
 	noWait := fs.Bool("no-wait", false, "return at once instead of waiting for the profile to start")
 	pos, err := c.parse(fs, args, 1, 1)
@@ -81,8 +80,8 @@ func cmdConnect(c *cli, fs *flag.FlagSet, args []string) error {
 		return err
 	}
 	target := pos[0]
-	if target != "best" && (group.set || *name != "" || maxAge.set || *excludeFailedSpeed) {
-		return c.usageErr("--group, --name, --max-age and --exclude-failed-speed go with connect best")
+	if target != "best" && (group.set || *name != "" || maxAge.set) {
+		return c.usageErr("--group, --name and --max-age go with connect best")
 	}
 	var id int
 	if target != "last" && target != "best" {
@@ -109,9 +108,6 @@ func cmdConnect(c *cli, fs *flag.FlagSet, args []string) error {
 		}
 		if maxAge.set {
 			opts = append(opts, throne.MaxAge(maxAge.d))
-		}
-		if *excludeFailedSpeed {
-			opts = append(opts, throne.ExcludeFailedSpeed())
 		}
 		st, err = cl.ConnectLowestLatency(ctx, sel, opts...)
 	default:

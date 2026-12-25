@@ -9,7 +9,7 @@ import { Loading, ErrorBox, Spinner } from '../components/common.js';
 import { ProfileSummary } from '../components/profile-bits.js';
 import { RateChart, ChartLegend } from '../components/chart.js';
 
-const KIND_LABELS = { latency: 'Latency test', ip: 'IP test', speed: 'Speed test', services: 'Services test', compound: 'Compound test' };
+const KIND_LABELS = { latency: 'Latency test', ip: 'IP test', speed: 'Speed test', services: 'Service check', compound: 'Compound test' };
 const JOB_STATES = { running: 'Running', done: 'Done', cancelled: 'Cancelled' };
 const KILL_SWITCH_STATES = { off: 'Off', arming: 'Arming…', armed: 'Armed', failed: 'Failed' };
 

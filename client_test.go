@@ -669,10 +669,6 @@ func TestRequests(t *testing.T) {
 			_, err := c.ConnectLowestLatency(ctx, throne.Selection{}, throne.MaxAge(90*time.Minute))
 			return err
 		}, "PUT", "/v1/connection", nil, `{"select":"lowest_latency","max_age":5400}`},
-		{"connect lowest latency, exclude failed speed", func(ctx context.Context) error {
-			_, err := c.ConnectLowestLatency(ctx, throne.SelectGroup(0, "DE"), throne.ExcludeFailedSpeed())
-			return err
-		}, "PUT", "/v1/connection", nil, `{"select":"lowest_latency","group":0,"name":"DE","exclude_failed_speed":true}`},
 		{"disconnect", func(ctx context.Context) error { _, err := c.Disconnect(ctx); return err },
 			"DELETE", "/v1/connection", nil, ""},
 		{"tun on", func(ctx context.Context) error { _, err := c.SetModes(ctx, throne.Modes{Tun: &on}); return err },

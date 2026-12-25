@@ -134,7 +134,6 @@ func TestUsageErrors(t *testing.T) {
 		{"connect", "x"},
 		{"connect", "12", "--group", "1"},
 		{"connect", "last", "--name", "DE"},
-		{"connect", "last", "--exclude-failed-speed"},
 		{"connect", "best", "--group", "x"},
 		{"connect", "best", "--max-age", "soon"},
 		{"tun"},
@@ -328,8 +327,6 @@ func TestConnect(t *testing.T) {
 		{[]string{"connect", "last", "--no-wait"}, map[string]any{"select": "last", "wait": false}},
 		{[]string{"connect", "best", "--group", "0", "--name", "DE|NL", "--max-age", "0", "--no-wait"},
 			map[string]any{"select": "lowest_latency", "group": 0.0, "name": "DE|NL", "max_age": 0.0, "wait": false}},
-		{[]string{"connect", "best", "--group", "0", "--exclude-failed-speed", "--no-wait"},
-			map[string]any{"select": "lowest_latency", "group": 0.0, "exclude_failed_speed": true, "wait": false}},
 		{[]string{"connect", "--no-wait", "best", "--max-age", "2d"},
 			map[string]any{"select": "lowest_latency", "max_age": 172800.0, "wait": false}},
 	}

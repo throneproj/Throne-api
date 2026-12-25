@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -128,48 +129,32 @@ func writeProfiles(w io.Writer, profiles []throne.Profile) {
 		fmt.Fprintln(w, "No profiles.")
 		return
 	}
-	for _, p := range profiles {
-		if p.ServiceChecks.HasResult() {
-			writeProfilesWithServices(w, profiles)
-			return
+	services := slices.ContainsFunc(profiles, func(p throne.Profile) bool { return p.ServiceChecks.HasResult() })
+	column := func(cell string) string {
+		if !services {
+			return ""
 		}
+		return cell + "\t"
 	}
-	fmt.Fprintln(w, "\tID\tGROUP\tNAME\tTYPE\tLATENCY\tDOWNLOAD\tUPLOAD\tCOUNTRY\tEXIT IP\tADDRESS")
-	for _, p := range profiles {
-		mark := ""
-		if p.Running {
-			mark = "*"
-		}
-		fmt.Fprintf(w, "%s\t%d\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", mark, p.ID, p.Group, clean(p.Name),
-			dash(p.Type), latency(p.LatencyMS), speed(p.DownloadBPS), speed(p.UploadBPS), dash(p.Country),
-			dash(p.IPOut), dash(p.Address))
-	}
-}
-
-// writeProfilesWithServices writes the profiles table with an extra SERVICES column.
-func writeProfilesWithServices(w io.Writer, profiles []throne.Profile) {
-	fmt.Fprintln(w, "\tID\tGROUP\tNAME\tTYPE\tLATENCY\tDOWNLOAD\tUPLOAD\tCOUNTRY\tEXIT IP\tSERVICES\tADDRESS")
+	fmt.Fprintln(w, "\tID\tGROUP\tNAME\tTYPE\tLATENCY\tDOWNLOAD\tUPLOAD\tCOUNTRY\tEXIT IP\t"+column("SERVICES")+"ADDRESS")
 	for _, p := range profiles {
 		mark := ""
 		if p.Running {
 			mark = "*"
 		}
-		fmt.Fprintf(w, "%s\t%d\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", mark, p.ID, p.Group, clean(p.Name),
+		fmt.Fprintf(w, "%s\t%d\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s%s\n", mark, p.ID, p.Group, clean(p.Name),
 			dash(p.Type), latency(p.LatencyMS), speed(p.DownloadBPS), speed(p.UploadBPS), dash(p.Country),
-			dash(p.IPOut), serviceCell(p.ServiceChecks), dash(p.Address))
+			dash(p.IPOut), column(serviceCell(p.ServiceChecks)), dash(p.Address))
 	}
 }
 
-// serviceCell renders one profile's service check result.
+// serviceCell counts the services a profile reaches.
 func serviceCell(sc *throne.ServiceChecks) string {
 	if !sc.HasResult() {
 		return "-"
 	}
 	if sc.Error != "" {
 		return "failed"
-	}
-	if len(sc.Checks) == 0 {
-		return "checked"
 	}
 	passed := 0
 	for _, chk := range sc.Checks {

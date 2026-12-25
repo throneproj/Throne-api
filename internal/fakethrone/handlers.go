@@ -280,6 +280,9 @@ func (s *Server) group(id int) *group {
 func (s *Server) view(p *throne.Profile) throne.Profile {
 	v := *p
 	v.Running = s.state == "running" && s.running == p.ID
+	if v.ServiceChecks == nil {
+		v.ServiceChecks = &throne.ServiceChecks{}
+	}
 	return v
 }
 
@@ -526,10 +529,6 @@ func (s *Server) lowestLatency(f map[string]any) (int, time.Duration, *response)
 	if !hasAge {
 		maxAge = 3600
 	}
-	excludeFailedSpeed, bad := boolField(f, "exclude_failed_speed", false)
-	if bad != nil {
-		return 0, 0, bad
-	}
 	g := s.group(gid)
 	if g == nil {
 		return 0, 0, notFound("No group %d", gid)
@@ -541,18 +540,14 @@ func (s *Server) lowestLatency(f map[string]any) (int, time.Duration, *response)
 	if bad != nil {
 		return 0, 0, bad
 	}
-	best, tested, selected, dropped := -1, 0, 0, 0
+	best, tested, candidates := -1, 0, 0
 	now := time.Now().Unix()
 	for _, id := range g.profiles {
 		p := s.profiles[id]
 		if p.Type == "autoselector" || re != nil && !re.MatchString(p.Name) {
 			continue
 		}
-		selected++
-		if excludeFailedSpeed && (p.DownloadBPS < 0 || p.UploadBPS < 0) {
-			dropped++
-			continue
-		}
+		candidates++
 		if p.LatencyAt == 0 || now-p.LatencyAt >= int64(maxAge) {
 			s.measure(throne.TestLatency, p)
 			tested++
@@ -568,10 +563,8 @@ func (s *Server) lowestLatency(f map[string]any) (int, time.Duration, *response)
 	switch {
 	case best >= 0:
 		return best, time.Duration(min(tested, 20)) * 100 * time.Millisecond, nil
-	case selected == 0:
+	case candidates == 0:
 		return 0, 0, fail(400, "no_profiles", "The selection matched no profile")
-	case selected == dropped:
-		return 0, 0, fail(409, "no_working_profile", "No candidate passed the speed test")
 	}
 	return 0, 0, fail(409, "no_working_profile", "No candidate passed the latency test")
 }
@@ -677,6 +670,63 @@ func (s *Server) testRunning() bool {
 	return len(s.jobs) > 0 && s.jobs[0].State == throne.JobRunning
 }
 
+// compoundPlan holds the steps of a compound test; no serviceIDs means the enabled ones.
+type compoundPlan struct {
+	url, services, speed bool
+	serviceIDs           []string
+}
+
+// readPlan reads the fields of a compound test, which the other kinds refuse.
+func readPlan(f map[string]any, compound bool) (compoundPlan, *response) {
+	var plan compoundPlan
+	var bad *response
+	given := func(name string) bool { return f[name] != nil }
+	if plan.url, bad = boolField(f, "url", false); bad != nil {
+		return plan, bad
+	}
+	if plan.services, bad = boolField(f, "services", false); bad != nil {
+		return plan, bad
+	}
+	if plan.speed, bad = boolField(f, "speed", false); bad != nil {
+		return plan, bad
+	}
+	steps := given("url") || given("services") || given("speed")
+	if !compound {
+		if steps || given("service_ids") {
+			return plan, badRequest("url, services, speed and service_ids go with compound")
+		}
+		return plan, nil
+	}
+	if !steps {
+		plan.url, plan.speed = true, true
+	}
+	if !plan.url && !plan.services && !plan.speed {
+		return plan, badRequest("At least one of url, services and speed must be true")
+	}
+	if !given("service_ids") {
+		return plan, nil
+	}
+	if !plan.services {
+		return plan, badRequest("service_ids goes with services")
+	}
+	list, isList := f["service_ids"].([]any)
+	for _, v := range list {
+		id, isString := v.(string)
+		if !isString {
+			isList = false
+			break
+		}
+		plan.serviceIDs = append(plan.serviceIDs, id)
+	}
+	switch {
+	case !isList:
+		return plan, badRequest("service_ids must be an array of service ids")
+	case len(plan.serviceIDs) == 0:
+		return plan, badRequest("services needs at least one id in service_ids")
+	}
+	return plan, nil
+}
+
 func (s *Server) startTest(ctx context.Context, r *request) *response {
 	kind, _, bad := stringField(r.fields, "kind")
 	if bad != nil {
@@ -698,56 +748,9 @@ func (s *Server) startTest(ctx context.Context, r *request) *response {
 	case !present:
 		timeout = 300
 	}
-	var urlStep, servicesStep, speedStep bool
-	if kind != "compound" {
-		for _, key := range []string{"url", "services", "speed", "service_ids"} {
-			if _, ok := r.fields[key]; ok {
-				return badRequest("url, services, speed and service_ids go with compound")
-			}
-		}
-	} else {
-		has := func(key string) bool { _, ok := r.fields[key]; return ok }
-		if has("url") || has("services") || has("speed") {
-			if urlStep, bad = boolField(r.fields, "url", false); bad != nil {
-				return bad
-			}
-			if servicesStep, bad = boolField(r.fields, "services", false); bad != nil {
-				return bad
-			}
-			if speedStep, bad = boolField(r.fields, "speed", false); bad != nil {
-				return bad
-			}
-			if !urlStep && !servicesStep && !speedStep {
-				return badRequest("at least one of url, services or speed must be true")
-			}
-		} else {
-			urlStep, speedStep = true, true
-		}
-		if v, ok := r.fields["service_ids"]; ok {
-			arr, isArr := v.([]any)
-			if !isArr {
-				return badRequest("service_ids must be an array of strings")
-			}
-			var svcIDs []string
-			seen := map[string]bool{}
-			for _, e := range arr {
-				id, isStr := e.(string)
-				id = strings.TrimSpace(id)
-				if !isStr || id == "" {
-					return badRequest("service_ids must not hold empty strings")
-				}
-				if !seen[id] {
-					seen[id] = true
-					svcIDs = append(svcIDs, id)
-				}
-			}
-			switch {
-			case !servicesStep:
-				return badRequest("service_ids go with services")
-			case len(svcIDs) == 0:
-				return badRequest("service_ids must hold at least one id")
-			}
-		}
+	plan, bad := readPlan(r.fields, kind == "compound")
+	if bad != nil {
+		return bad
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -759,13 +762,13 @@ func (s *Server) startTest(ctx context.Context, r *request) *response {
 	switch {
 	case len(ids) == 0:
 		return fail(400, "no_profiles", "The selection holds only auto selectors, which are never tested")
-	case (kind == "services" || (kind == "compound" && servicesStep && !urlStep)) && len(ids) > 100:
+	case (kind == "services" || plan.services && !plan.url) && len(ids) > 100:
 		return badRequest("service checks accept at most 100 profiles")
 	case s.testRunning():
 		return busy("A test is already running")
 	}
 	j := &job{Job: throne.Job{ID: s.nextJob, Kind: throne.TestKind(kind), State: throne.JobRunning, ProfileIDs: ids,
-		StartedAt: time.Now().Unix()}, ended: newOp()}
+		StartedAt: time.Now().Unix()}, plan: plan, ended: newOp()}
 	s.nextJob++
 	s.jobs = append([]*job{j}, s.jobs...)[:min(len(s.jobs)+1, 32)]
 	s.logf("[Test] Started a %s test of %d profiles", kind, len(ids))
@@ -796,7 +799,11 @@ func (s *Server) testNext(j *job, i int) {
 			return
 		}
 		if p := s.profiles[j.ProfileIDs[i]]; p != nil {
-			s.measure(j.Kind, p)
+			if j.Kind == throne.TestCompound {
+				s.runPlan(j.plan, p)
+			} else {
+				s.measure(j.Kind, p)
+			}
 		}
 		s.testNext(j, i+1)
 	})
@@ -846,21 +853,55 @@ func (s *Server) measure(kind throne.TestKind, p *throne.Profile) {
 		p.UploadBPS = p.DownloadBPS / int64(2+s.rnd.IntN(8))
 		p.Country = s.homes[p.ID]
 	case throne.TestServices:
-		if broken || x < 0.1 {
+		s.checkServices(p, nil)
+	}
+}
+
+var services = []throne.ServiceCheck{{ID: "chatgpt", Name: "ChatGPT", Cat: "ai"}, {ID: "claude", Name: "Claude", Cat: "ai"},
+	{ID: "netflix", Name: "Netflix", Cat: "streaming"}, {ID: "spotify", Name: "Spotify", Cat: "streaming"}}
+
+// checkServices makes up a service check of p and says whether it passed every one of ids;
+// without ids it runs them all. s.mu is held.
+func (s *Server) checkServices(p *throne.Profile, ids []string) bool {
+	result := &throne.ServiceChecks{At: time.Now().Unix()}
+	passed := true
+	for _, check := range services {
+		if len(ids) > 0 && !slices.Contains(ids, check.ID) {
+			continue
+		}
+		check.Status = "available"
+		if s.rnd.Float64() < 0.2 {
+			check.Status, passed = "blocked", false
+		}
+		result.Checks = append(result.Checks, check)
+	}
+	if len(result.Checks) == 0 {
+		return false
+	}
+	if strings.Contains(strings.ToLower(p.Name), "broken") {
+		result.Error, result.Checks, passed = "The profile does not connect", nil, false
+	}
+	for _, cat := range []throne.ServiceCheckCategory{{ID: "ai", Name: "AI", Icon: "🤖"}, {ID: "streaming", Name: "Streaming", Icon: "🎬"}} {
+		if slices.ContainsFunc(result.Checks, func(c throne.ServiceCheck) bool { return c.Cat == cat.ID }) {
+			result.Cats = append(result.Cats, cat)
+		}
+	}
+	p.ServiceChecks = result
+	return passed
+}
+
+// runPlan runs the steps of a compound test on p until it fails one; s.mu is held.
+func (s *Server) runPlan(plan compoundPlan, p *throne.Profile) {
+	if plan.url {
+		s.measure(throne.TestLatency, p)
+		if p.LatencyMS <= 0 && p.LatencyMS != -2 {
 			return
 		}
-		checks := make([]throne.ServiceCheck, 0, 3)
-		for _, svc := range []struct{ id, name string }{{"web", "Website"}, {"dns", "DNS"}, {"ntp", "NTP"}} {
-			status := "available"
-			if s.rnd.Float64() < 0.2 {
-				status = "unavailable"
-			}
-			checks = append(checks, throne.ServiceCheck{ID: svc.id, Name: svc.name, Status: status})
-		}
-		p.ServiceChecks = &throne.ServiceChecks{At: time.Now().Unix(), Checks: checks}
-	case throne.TestCompound:
-		s.measure(throne.TestLatency, p)
-		s.measure(throne.TestServices, p)
+	}
+	if plan.services && !s.checkServices(p, plan.serviceIDs) {
+		return
+	}
+	if plan.speed {
 		s.measure(throne.TestSpeed, p)
 	}
 }
@@ -919,6 +960,7 @@ func (s *Server) clearResults(_ context.Context, r *request) *response {
 	for _, id := range ids {
 		p := s.profiles[id]
 		p.LatencyMS, p.LatencyAt, p.DownloadBPS, p.UploadBPS, p.Country, p.IPOut = 0, 0, 0, 0, "", ""
+		p.ServiceChecks = nil
 	}
 	s.bump(throne.TopicProfiles)
 	return ok(map[string]any{"cleared": len(ids)})

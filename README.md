@@ -149,7 +149,7 @@ Flags work before or after the command.
 | `status` | State, running profile, modes, routing profile, version, and a Tun conflict when there is one |
 | `groups` | Groups and their IDs |
 | `profiles [--group N] [--name REGEX] [--ids 1,2]` | Profiles with their last test results |
-| `connect <id> \| last \| best [--group N] [--name REGEX] [--max-age 1h] [--exclude-failed-speed]` | Start a profile. `best` starts the one with the lowest latency, first testing those without a result younger than `--max-age`; `--exclude-failed-speed` drops candidates whose stored speed test failed. Also takes `--restart` and `--no-wait` |
+| `connect <id> \| last \| best [--group N] [--name REGEX] [--max-age 1h]` | Start a profile. `best` starts the one with the lowest latency, first testing those without a result younger than `--max-age`. Also takes `--restart` and `--no-wait` |
 | `disconnect [--no-wait]` | Stop the running profile |
 | `toggle [--no-wait]` | `connect last` when idle, else `disconnect` |
 | `tun on \| off \| toggle`, `proxy on \| off \| toggle` | Tun mode, system proxy |

@@ -158,12 +158,8 @@ func (a api) ConnectLowestLatency(ctx context.Context, sel Selection, opts ...Op
 		return nil, errors.New("throne: ConnectLowestLatency selects by group and name, not by IDs")
 	}
 	body := sel.fields(map[string]any{"select": "lowest_latency"})
-	o := collect(opts)
-	if o.maxAge != nil {
+	if o := collect(opts); o.maxAge != nil {
 		body["max_age"] = *o.maxAge
-	}
-	if o.excludeFailedSpeed {
-		body["exclude_failed_speed"] = true
 	}
 	return a.connect(ctx, body, opts)
 }
@@ -277,14 +273,10 @@ func (a api) RunCompoundTest(ctx context.Context, sel Selection, opts CompoundTe
 	return a.runTest(ctx, body)
 }
 
-// CompoundTestOptions picks the steps of a compound test. When URL, Services and
-// Speed are all nil, the steps fall to the settings saved in Throne:
-// compound_test_url, compound_test_services and compound_test_speed, falling back to
-// url and speed when all three saved settings are off. When any of the three is set,
-// the omitted ones default to false and at least one must be true. ServiceIDs names
-// the service checks the services step runs; Throne runs them in its own definition
-// order, and when ServiceIDs is empty and services runs, the saved
-// compound_test_service_ids setting decides.
+// CompoundTestOptions picks the steps of a compound test. When URL, Services and Speed
+// are all nil, Throne runs the steps last chosen in its compound test window; when any is
+// set, the nil ones are off. ServiceIDs names the service checks of the services step, all
+// of which a profile must pass; when it is empty, the ones chosen in that window run.
 type CompoundTestOptions struct {
 	URL        *bool
 	Services   *bool
@@ -292,9 +284,6 @@ type CompoundTestOptions struct {
 	ServiceIDs []string
 }
 
-// compoundTestBody builds the body of a compound test: the selection with the steps
-// that opts names; the ones it leaves nil are Throne's to decide, from its saved
-// settings when all three steps are nil.
 func compoundTestBody(sel Selection, opts CompoundTestOptions) map[string]any {
 	body := sel.fields(map[string]any{"kind": TestCompound})
 	if opts.URL != nil {
@@ -363,8 +352,8 @@ func (a api) CancelJob(ctx context.Context, id int) (*Job, error) {
 	return fetch[Job](ctx, a, &call{method: "DELETE", path: "/v1/tests/" + strconv.Itoa(id), wait: cancelWait})
 }
 
-// ClearResults clears the latency, speed, country and exit IP results of the selected
-// profiles (DELETE /v1/results) and returns how many profiles it cleared.
+// ClearResults clears the latency, speed, country, exit IP and service check results of
+// the selected profiles (DELETE /v1/results) and returns how many profiles it cleared.
 func (a api) ClearResults(ctx context.Context, sel Selection) (int, error) {
 	r, err := fetch[struct {
 		Cleared int `json:"cleared"`
@@ -460,11 +449,10 @@ type TrafficQuery struct {
 type Option func(*options)
 
 type options struct {
-	noWait             bool
-	restart            bool
-	maxAge             *int
-	excludeFailedSpeed bool
-	onlyMissing        bool
+	noWait      bool
+	restart     bool
+	maxAge      *int
+	onlyMissing bool
 }
 
 func collect(opts []Option) options {
@@ -494,13 +482,6 @@ func Restart() Option {
 func MaxAge(d time.Duration) Option {
 	s := max(int(d/time.Second), 0)
 	return func(o *options) { o.maxAge = &s }
-}
-
-// ExcludeFailedSpeed makes ConnectLowestLatency drop the candidates whose stored speed
-// test failed, before it picks one and again after the latency test; the profiles never
-// tested stay in.
-func ExcludeFailedSpeed() Option {
-	return func(o *options) { o.excludeFailedSpeed = true }
 }
 
 // OnlyMissing makes UpdateGeoAssets skip the files that are present.

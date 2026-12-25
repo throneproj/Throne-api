@@ -161,6 +161,7 @@ func (o *op) then(f func()) {
 
 type job struct {
 	throne.Job
+	plan  compoundPlan
 	ended *op
 }
 
